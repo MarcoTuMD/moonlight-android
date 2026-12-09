@@ -495,6 +495,12 @@
         app:iconSpaceReserved="false">
         <CheckBoxPreference
             android:defaultValue="true"
+            android:key="checkbox_auto_reconnect"
+            android:summary="@string/summary_checkbox_auto_reconnect"
+            android:title="@string/title_checkbox_auto_reconnect"
+            app:iconSpaceReserved="false" />
+        <CheckBoxPreference
+            android:defaultValue="true"
             android:key="checkbox_enable_sops"
             android:summary="@string/summary_checkbox_enable_sops"
             android:title="@string/title_checkbox_enable_sops"
@@ -628,12 +634,6 @@
             android:key="checkbox_disable_warnings"
             android:summary="@string/summary_checkbox_disable_warnings"
             android:title="@string/title_checkbox_disable_warnings"
-            app:iconSpaceReserved="false" />
-        <CheckBoxPreference
-            android:defaultValue="true"
-            android:key="checkbox_auto_reconnect"
-            android:summary="@string/summary_checkbox_auto_reconnect"
-            android:title="@string/title_checkbox_auto_reconnect"
             app:iconSpaceReserved="false" />
 			
         <CheckBoxPreference
