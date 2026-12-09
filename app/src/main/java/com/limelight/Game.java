@@ -746,6 +746,16 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
             gamepadMask |= 1;
         }
 
+        // Ask the display (TV over HDMI) to enter its low-latency "game mode" (ALLM)
+        // and skip post-processing like motion smoothing and noise reduction.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            boolean mppSupported = currentDisplay.isMinimalPostProcessingSupported();
+            LimeLog.info("Minimal post-processing (ALLM/game mode) supported: " + mppSupported);
+            if (mppSupported) {
+                getWindow().setPreferMinimalPostProcessing(true);
+            }
+        }
+
         // Set to the optimal mode for streaming
         float displayRefreshRate = prepareDisplayForRendering(currentDisplay);
         LimeLog.info("Display refresh rate: "+displayRefreshRate);
@@ -901,35 +911,8 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
                 try { streamSurfaceView.setZOrderOnTop(false); } catch (Throwable ignored) {}
                 try { streamSurfaceView.setZOrderMediaOverlay(false); } catch (Throwable ignored) {}
 
-                // 2) setFrameRate via reflection (compat < 30)
-                if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R) {
-                    float displayHz = 60f;
-                    try {
-                        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.M) {
-                            displayHz = currentDisplay.getMode().getRefreshRate();
-                        } else {
-                            displayHz = currentDisplay.getRefreshRate();
-                        }
-                    } catch (Throwable ignored) {}
-
-                    float targetFps = (prefConfig != null && prefConfig.fps > 0) ? prefConfig.fps : displayHz;
-
-                    boolean isMTKDevice;
-                    try {
-                        String sum = (android.os.Build.MANUFACTURER + " " + android.os.Build.HARDWARE + " " + android.os.Build.BOARD)
-                                .toLowerCase(java.util.Locale.US);
-                        isMTKDevice = sum.contains("mtk") || sum.contains("mediatek");
-                    } catch (Throwable t) { isMTKDevice = false; }
-
-                    int compat = isMTKDevice
-                            ? Surface.FRAME_RATE_COMPATIBILITY_DEFAULT
-                            : Surface.FRAME_RATE_COMPATIBILITY_FIXED_SOURCE;
-
-                    try {
-                        java.lang.reflect.Method m = SurfaceView.class.getMethod("setFrameRate", float.class, int.class);
-                        m.invoke(streamSurfaceView, Math.min(targetFps, displayHz), compat);
-                    } catch (Throwable ignored) {}
-                }
+                // Frame rate is set once, in surfaceCreated(), based on the display mode
+                // chosen by prepareDisplayForRendering().
             }
         } catch (Throwable ignored) {}
     }
@@ -3829,17 +3812,23 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
         }
 
         // Tell the OS about our frame rate to allow it to adapt the display refresh rate appropriately
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            // We want to change frame rate even if it's not seamless, since prepareDisplayForRendering()
-            // will not set the display mode on S+ if it only differs by the refresh rate. It depends
-            // on us to trigger the frame rate switch here.
-            holder.getSurface().setFrameRate(desiredFrameRate,
-                    Surface.FRAME_RATE_COMPATIBILITY_FIXED_SOURCE,
-                    Surface.CHANGE_FRAME_RATE_ALWAYS);
-        }
-        else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            holder.getSurface().setFrameRate(desiredFrameRate,
-                    Surface.FRAME_RATE_COMPATIBILITY_FIXED_SOURCE);
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            // MediaTek compositors misbehave with FIXED_SOURCE, so they get DEFAULT instead.
+            int compatibility = isMediaTekDevice()
+                    ? Surface.FRAME_RATE_COMPATIBILITY_DEFAULT
+                    : Surface.FRAME_RATE_COMPATIBILITY_FIXED_SOURCE;
+            LimeLog.info("Setting surface frame rate: " + desiredFrameRate + " (compatibility " + compatibility + ")");
+
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                // We want to change frame rate even if it's not seamless, since prepareDisplayForRendering()
+                // will not set the display mode on S+ if it only differs by the refresh rate. It depends
+                // on us to trigger the frame rate switch here.
+                holder.getSurface().setFrameRate(desiredFrameRate, compatibility,
+                        Surface.CHANGE_FRAME_RATE_ALWAYS);
+            }
+            else {
+                holder.getSurface().setFrameRate(desiredFrameRate, compatibility);
+            }
         }
     }
 
@@ -4346,6 +4335,12 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
         if (commitTextQueue.size() == 1) {
             commitTextHandler.post(flushCommitTextQueue);
         }
+    }
+
+    private static boolean isMediaTekDevice() {
+        String sum = (Build.MANUFACTURER + " " + Build.HARDWARE + " " + Build.BOARD)
+                .toLowerCase(java.util.Locale.US);
+        return sum.contains("mtk") || sum.contains("mediatek");
     }
 
     /** Helper ricorsivo per trovare la prima SurfaceView nel layout corrente */
