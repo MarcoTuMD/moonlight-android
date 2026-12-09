@@ -72,6 +72,9 @@ import javax.microedition.khronos.opengles.GL10;
 
 public class PcView extends AppCompatActivity implements AdapterFragmentCallbacks {
     private RelativeLayout noPcFoundLayout;
+    private AbsListView pcListView;
+    // Remote/D-pad users should start on the first PC, not on the top bar buttons
+    private boolean initialPcFocusDone;
     private PcGridAdapter pcGridAdapter;
     private ShortcutHelper shortcutHelper;
     private ComputerManagerService.ComputerManagerBinder managerBinder;
@@ -195,6 +198,8 @@ public class PcView extends AppCompatActivity implements AdapterFragmentCallback
         getFragmentManager().beginTransaction()
             .replace(R.id.pcFragmentContainer, new AdapterFragment())
             .commitAllowingStateLoss();
+
+        initialPcFocusDone = false;
 
         noPcFoundLayout = findViewById(R.id.no_pc_found_layout);
         if (pcGridAdapter.getCount() == 0) {
@@ -589,7 +594,7 @@ public class PcView extends AppCompatActivity implements AdapterFragmentCallback
         layout.setPadding(50, 40, 50, 40);
 
         final EditText otpInput = new EditText(context);
-        otpInput.setHint("PIN");
+        otpInput.setHint(R.string.pc_pin_hint);
         otpInput.setInputType(InputType.TYPE_CLASS_NUMBER);
         otpInput.setFilters(new InputFilter[] { new InputFilter.LengthFilter(4) });
 
@@ -880,6 +885,28 @@ public class PcView extends AppCompatActivity implements AdapterFragmentCallback
 
         // Notify the view that the data has changed
         pcGridAdapter.notifyDataSetChanged();
+
+        focusFirstPcIfNeeded();
+    }
+
+    private void focusFirstPcIfNeeded() {
+        if (initialPcFocusDone || pcListView == null || pcGridAdapter.getCount() == 0) {
+            return;
+        }
+        initialPcFocusDone = true;
+
+        // Ignored in touch mode, so this only affects remote, D-pad and keyboard navigation
+        final AbsListView listView = pcListView;
+        listView.post(new Runnable() {
+            @Override
+            public void run() {
+                View current = getCurrentFocus();
+                if (current == null || current.getId() == R.id.manuallyAddPc) {
+                    listView.requestFocus();
+                    listView.setSelection(0);
+                }
+            }
+        });
     }
 
     @Override
@@ -909,6 +936,9 @@ public class PcView extends AppCompatActivity implements AdapterFragmentCallback
         });
         UiHelper.applyStatusBarPadding(listView);
         registerForContextMenu(listView);
+
+        pcListView = listView;
+        focusFirstPcIfNeeded();
     }
 
     public static class ComputerObject {

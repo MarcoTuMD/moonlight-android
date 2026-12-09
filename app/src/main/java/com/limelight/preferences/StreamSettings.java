@@ -15,10 +15,21 @@ import android.app.Activity;
 import android.os.Handler;
 import android.os.Vibrator;
 
+import androidx.activity.OnBackPressedCallback;
 import androidx.annotation.NonNull;
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.preference.PreferenceGroupAdapter;
+import androidx.preference.PreferenceViewHolder;
+import androidx.recyclerview.widget.LinearLayoutManager;
+import androidx.recyclerview.widget.RecyclerView;
+import android.annotation.SuppressLint;
+import android.widget.ImageView;
+import android.widget.TextView;
+import java.util.ArrayList;
+import java.util.List;
 import androidx.core.content.FileProvider;
 import androidx.fragment.app.DialogFragment;
+import androidx.fragment.app.Fragment;
 import androidx.preference.CheckBoxPreference;
 import androidx.preference.EditTextPreference;
 import androidx.preference.ListPreference;
@@ -67,12 +78,193 @@ import java.util.Map;
 
 public class StreamSettings extends AppCompatActivity {
     private PreferenceConfiguration previousPrefs;
+    // Language the app was showing when settings opened; kept when the screen is
+    // recreated to switch language, so leaving settings still restarts the app
+    private String languageAtOpen;
+    private static final String STATE_LANGUAGE_AT_OPEN = "languageAtOpen";
+    private static final String STATE_SELECTED_GROUP = "selectedGroup";
+    private int restoredGroupIndex = -1;
     private int previousDisplayPixelCount;
 
     private SettingsFragment prefsFragment;
 
+    // Category navigation. On wide screens (TV, tablet) both panes are visible;
+    // on phones the category list and the selected category take turns.
+    private boolean twoPane;
+    private View categoryPane;
+    private View detailPane;
+    private TextView detailTitle;
+    private RecyclerView categoryList;
+    private CategoryAdapter categoryAdapter;
+    private final List<SettingsGroup> availableGroups = new ArrayList<>(SettingsGroup.ALL);
+    private SettingsGroup selectedGroup;
+    private OnBackPressedCallback detailBackCallback;
+
     // HACK for Android 9
     static DisplayCutout displayCutoutP;
+
+    private void setupNavigation() {
+        twoPane = getResources().getBoolean(R.bool.settings_two_pane);
+        categoryPane = findViewById(R.id.category_pane);
+        detailPane = findViewById(R.id.detail_pane);
+        detailTitle = findViewById(R.id.detail_title);
+        categoryList = findViewById(R.id.category_list);
+
+        categoryAdapter = new CategoryAdapter();
+        categoryList.setLayoutManager(new LinearLayoutManager(this));
+        categoryList.setAdapter(categoryAdapter);
+
+        View back = findViewById(R.id.detail_back);
+        if (back != null) {
+            back.setOnClickListener(v -> showCategoryList());
+        }
+
+        // Used on Android 13+, where onBackPressed() is no longer called
+        detailBackCallback = new OnBackPressedCallback(false) {
+            @Override
+            public void handleOnBackPressed() {
+                showCategoryList();
+            }
+        };
+        getOnBackPressedDispatcher().addCallback(this, detailBackCallback);
+
+        // Come back to the category that was open, e.g. after switching language
+        SettingsGroup restored = restoredGroupIndex >= 0 && restoredGroupIndex < SettingsGroup.ALL.size()
+                ? SettingsGroup.ALL.get(restoredGroupIndex) : null;
+        if (restored != null && availableGroups.contains(restored)) {
+            selectGroup(restored);
+        } else if (twoPane) {
+            selectGroup(availableGroups.get(0));
+        }
+
+        if (twoPane) {
+            // Start D-pad navigation on the selected category
+            final int focusIndex = Math.max(0, availableGroups.indexOf(selectedGroup));
+            categoryList.post(() -> {
+                View item = categoryList.getChildAt(focusIndex);
+                if (item != null) {
+                    item.requestFocus();
+                }
+            });
+        }
+    }
+
+    /** Called by the fragment once its preferences exist, including after a reload. */
+    void onPreferencesReady(SettingsFragment fragment) {
+        if (fragment != prefsFragment) {
+            return;
+        }
+
+        // Drop groups whose sections were all removed for this device (e.g. touch controls on a TV)
+        availableGroups.clear();
+        for (SettingsGroup group : SettingsGroup.ALL) {
+            if (fragment.hasContentFor(group)) {
+                availableGroups.add(group);
+            }
+        }
+        categoryAdapter.notifyDataSetChanged();
+
+        if (selectedGroup != null && !availableGroups.contains(selectedGroup)) {
+            selectedGroup = null;
+        }
+        if (selectedGroup == null && twoPane && !availableGroups.isEmpty()) {
+            selectedGroup = availableGroups.get(0);
+        }
+        if (selectedGroup != null) {
+            detailTitle.setText(selectedGroup.title);
+            fragment.showGroup(selectedGroup);
+        }
+    }
+
+    private void selectGroup(SettingsGroup group) {
+        selectedGroup = group;
+        detailTitle.setText(group.title);
+        refreshActivatedCategory();
+        if (prefsFragment != null) {
+            prefsFragment.showGroup(group);
+        }
+
+        if (!twoPane) {
+            categoryPane.setVisibility(View.GONE);
+            detailPane.setVisibility(View.VISIBLE);
+            detailBackCallback.setEnabled(true);
+        }
+    }
+
+    private void showCategoryList() {
+        detailPane.setVisibility(View.GONE);
+        categoryPane.setVisibility(View.VISIBLE);
+        detailBackCallback.setEnabled(false);
+    }
+
+    private boolean isShowingPhoneDetail() {
+        return !twoPane && detailPane.getVisibility() == View.VISIBLE;
+    }
+
+    // Updates the highlighted category without rebinding, so D-pad focus stays where it is
+    private void refreshActivatedCategory() {
+        for (int i = 0; i < categoryList.getChildCount(); i++) {
+            View child = categoryList.getChildAt(i);
+            CategoryHolder holder = (CategoryHolder) categoryList.getChildViewHolder(child);
+            child.setActivated(twoPane && holder.group == selectedGroup);
+        }
+    }
+
+    private static class CategoryHolder extends RecyclerView.ViewHolder {
+        final ImageView icon;
+        final TextView title;
+        final TextView subtitle;
+        final View chevron;
+        SettingsGroup group;
+
+        CategoryHolder(View itemView) {
+            super(itemView);
+            icon = itemView.findViewById(R.id.category_icon);
+            title = itemView.findViewById(R.id.category_title);
+            subtitle = itemView.findViewById(R.id.category_subtitle);
+            chevron = itemView.findViewById(R.id.category_chevron);
+        }
+    }
+
+    private class CategoryAdapter extends RecyclerView.Adapter<CategoryHolder> {
+        @NonNull
+        @Override
+        public CategoryHolder onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
+            View view = LayoutInflater.from(parent.getContext())
+                    .inflate(R.layout.settings_category_item, parent, false);
+            return new CategoryHolder(view);
+        }
+
+        @Override
+        public void onBindViewHolder(@NonNull CategoryHolder holder, int position) {
+            SettingsGroup group = availableGroups.get(position);
+            holder.group = group;
+            holder.icon.setImageResource(group.icon);
+            holder.title.setText(group.title);
+            holder.subtitle.setText(group.description);
+            holder.chevron.setVisibility(twoPane ? View.GONE : View.VISIBLE);
+            holder.itemView.setActivated(twoPane && group == selectedGroup);
+
+            holder.itemView.setOnClickListener(v -> {
+                selectGroup(group);
+                // On TV, OK on a category moves into its settings
+                if (twoPane && prefsFragment != null && prefsFragment.getListView() != null) {
+                    prefsFragment.getListView().requestFocus();
+                }
+            });
+            holder.itemView.setOnFocusChangeListener((v, hasFocus) -> {
+                // On wide screens, moving through the categories previews each one
+                if (hasFocus && twoPane && group != selectedGroup) {
+                    selectGroup(group);
+                }
+            });
+        }
+
+        @Override
+        public int getItemCount() {
+            return availableGroups.size();
+        }
+    }
 
     void reloadSettings() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
@@ -91,13 +283,27 @@ public class StreamSettings extends AppCompatActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
 //        setTheme(R.style.AppTheme);
+        // Apply the language before super.onCreate(), which restores the settings fragment
+        // and inflates its preferences
+        UiHelper.setLocale(this);
         super.onCreate(savedInstanceState);
 
         previousPrefs = PreferenceConfiguration.readPreferences(this);
-
-        UiHelper.setLocale(this);
+        languageAtOpen = savedInstanceState != null
+                ? savedInstanceState.getString(STATE_LANGUAGE_AT_OPEN, previousPrefs.language)
+                : previousPrefs.language;
+        if (savedInstanceState != null) {
+            restoredGroupIndex = savedInstanceState.getInt(STATE_SELECTED_GROUP, -1);
+        }
 
         setContentView(R.layout.activity_stream_settings);
+        // When the screen is recreated (e.g. language switch), the framework restores the
+        // settings fragment; use it until reloadSettings() replaces it
+        Fragment restored = getSupportFragmentManager().findFragmentById(R.id.stream_settings);
+        if (restored instanceof SettingsFragment) {
+            prefsFragment = (SettingsFragment) restored;
+        }
+        setupNavigation();
 
 //        UiHelper.notifyNewRootView(this);
     }
@@ -124,6 +330,13 @@ public class StreamSettings extends AppCompatActivity {
     public void onConfigurationChanged(Configuration newConfig) {
         super.onConfigurationChanged(newConfig);
 
+        // Rotating a phone or tablet can cross the two-pane width; this activity handles
+        // screen size changes itself, so it has to pick the other layout explicitly
+        if (getResources().getBoolean(R.bool.settings_two_pane) != twoPane) {
+            recreate();
+            return;
+        }
+
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
             Display.Mode mode = getActiveDisplay(StreamSettings.this, previousPrefs).getMode();
 
@@ -141,23 +354,30 @@ public class StreamSettings extends AppCompatActivity {
     @Override
     // NOTE: This will NOT be called on Android 13+ with android:enableOnBackInvokedCallback="true"
     public void onBackPressed() {
+        // On phones, Back from a category returns to the category list first
+        if (isShowingPhoneDetail()) {
+            showCategoryList();
+            return;
+        }
+
         finish();
 
-        // Language changes are handled via configuration changes in Android 13+,
-        // so manual activity relaunching is no longer required.
+        // The app applies its language when each screen is created, so restart the
+        // PC view to show every screen in the newly chosen language.
         PreferenceConfiguration newPrefs = PreferenceConfiguration.readPreferences(this);
-        if (!newPrefs.language.equals(previousPrefs.language)) {
-            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
-                // Restart the PC view to apply UI changes
-                Intent intent = new Intent(this, PcView.class);
-                intent.setFlags(Intent.FLAG_ACTIVITY_CLEAR_TASK | Intent.FLAG_ACTIVITY_NEW_TASK);
-                startActivity(intent, null);
-            } else {
-                if (newPrefs.language == PreferenceConfiguration.DEFAULT_LANGUAGE) {
-                    Toast.makeText(this, "Language has been reset to default, please restart the app!", Toast.LENGTH_LONG).show();
-                    System.exit(0);
-                }
-            }
+        if (!newPrefs.language.equals(languageAtOpen)) {
+            Intent intent = new Intent(this, PcView.class);
+            intent.setFlags(Intent.FLAG_ACTIVITY_CLEAR_TASK | Intent.FLAG_ACTIVITY_NEW_TASK);
+            startActivity(intent, null);
+        }
+    }
+
+    @Override
+    protected void onSaveInstanceState(@NonNull Bundle outState) {
+        super.onSaveInstanceState(outState);
+        outState.putString(STATE_LANGUAGE_AT_OPEN, languageAtOpen);
+        if (selectedGroup != null && (twoPane || isShowingPhoneDetail())) {
+            outState.putInt(STATE_SELECTED_GROUP, SettingsGroup.ALL.indexOf(selectedGroup));
         }
     }
 
@@ -171,8 +391,141 @@ public class StreamSettings extends AppCompatActivity {
             prevPrefConfig = prefCfg;
         }
 
+        // Required by the framework to restore the fragment, e.g. when the activity is recreated
+        public SettingsFragment() {
+        }
+
         protected SharedPreferences getPrefs() {
             return getPreferenceManager().getSharedPreferences();
+        }
+
+        // Value chips of seekbar rows are not refreshed by the preference itself when the
+        // value is written elsewhere (e.g. bitrate reset after a resolution change)
+        private final SharedPreferences.OnSharedPreferenceChangeListener valueRefresher = (prefs, key) -> {
+            if (key == null) {
+                return;
+            }
+            if (key.equals("list_languages")) {
+                // Show the settings in the chosen language right away. Wait for the
+                // language dialog to finish closing, or it is restored with the screen.
+                View list = getListView();
+                if (list != null) {
+                    list.post(() -> {
+                        Activity activity = getActivity();
+                        if (activity != null && !activity.isFinishing()) {
+                            activity.recreate();
+                        }
+                    });
+                }
+                return;
+            }
+            Preference changed = findPreference(key);
+            if (changed instanceof SeekBarPreference) {
+                ((SeekBarPreference) changed).refreshValue();
+            }
+        };
+
+        @Override
+        public void onViewCreated(@NonNull View view, Bundle savedInstanceState) {
+            super.onViewCreated(view, savedInstanceState);
+
+            setDivider(null);
+            RecyclerView list = getListView();
+            list.setClipToPadding(false);
+            list.setPadding(list.getPaddingLeft(), list.getPaddingTop(), list.getPaddingRight(),
+                    Math.round(24 * getResources().getDisplayMetrics().density));
+
+            getPrefs().registerOnSharedPreferenceChangeListener(valueRefresher);
+
+            if (getActivity() instanceof StreamSettings) {
+                ((StreamSettings) getActivity()).onPreferencesReady(this);
+            }
+        }
+
+        @Override
+        public void onDestroyView() {
+            getPrefs().unregisterOnSharedPreferenceChangeListener(valueRefresher);
+            super.onDestroyView();
+        }
+
+        // Original section headers, so they can be restored after being hidden
+        private final Map<Preference, CharSequence> sectionTitles = new java.util.HashMap<>();
+
+        /** Shows only the sections belonging to the given navigation group. */
+        void showGroup(SettingsGroup group) {
+            PreferenceScreen screen = getPreferenceScreen();
+                if (screen == null) {
+                return;
+            }
+            int visibleSections = 0;
+            for (int i = 0; i < screen.getPreferenceCount(); i++) {
+                Preference section = screen.getPreference(i);
+                boolean visible = group.owns(section.getKey());
+                section.setVisible(visible);
+                if (visible && section instanceof PreferenceCategory) {
+                    visibleSections++;
+                }
+            }
+
+            // A lone section's header would only repeat the page title
+            for (int i = 0; i < screen.getPreferenceCount(); i++) {
+                Preference section = screen.getPreference(i);
+                if (!(section instanceof PreferenceCategory) || !section.isVisible()) {
+                    continue;
+                }
+                if (!sectionTitles.containsKey(section)) {
+                    sectionTitles.put(section, section.getTitle());
+                }
+                section.setTitle(visibleSections == 1 ? null : sectionTitles.get(section));
+            }
+
+            if (getListView() != null) {
+                getListView().scrollToPosition(0);
+            }
+        }
+
+        boolean hasContentFor(SettingsGroup group) {
+            PreferenceScreen screen = getPreferenceScreen();
+            if (screen == null) {
+                return false;
+            }
+            for (int i = 0; i < screen.getPreferenceCount(); i++) {
+                if (group.owns(screen.getPreference(i).getKey())) {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        /** The current value shown as a chip at the end of a row, or null for none. */
+        private static CharSequence displayValueOf(Preference preference) {
+            if (preference instanceof ListPreference) {
+                return ((ListPreference) preference).getEntry();
+            }
+            if (preference instanceof SeekBarPreference) {
+                return ((SeekBarPreference) preference).getDisplayValue();
+            }
+            return null;
+        }
+
+        // PreferenceGroupAdapter is library-restricted, but it is the supported way to customize binding
+        @SuppressLint("RestrictedApi")
+        @NonNull
+        @Override
+        protected RecyclerView.Adapter onCreateAdapter(@NonNull PreferenceScreen preferenceScreen) {
+            return new PreferenceGroupAdapter(preferenceScreen) {
+                @Override
+                public void onBindViewHolder(@NonNull PreferenceViewHolder holder, int position) {
+                    super.onBindViewHolder(holder, position);
+                    View valueView = holder.findViewById(R.id.pref_value);
+                    if (!(valueView instanceof TextView)) {
+                        return;
+                    }
+                    CharSequence value = displayValueOf(getItem(position));
+                    ((TextView) valueView).setText(value);
+                    valueView.setVisibility(TextUtils.isEmpty(value) ? View.GONE : View.VISIBLE);
+                }
+            };
         }
 
         private void setValue(String preferenceKey, String value) {
@@ -329,6 +682,9 @@ public class StreamSettings extends AppCompatActivity {
 
         @Override
         public void onCreatePreferences(Bundle bundle, String s) {
+            if (prevPrefConfig == null) {
+                prevPrefConfig = PreferenceConfiguration.readPreferences(requireContext());
+            }
             initializePreferences();
         }
 
@@ -574,6 +930,22 @@ public class StreamSettings extends AppCompatActivity {
                     }
                 }
 
+                // Only offer "Prefer AV1" when the device has a hardware AV1 decoder we would
+                // actually use. Otherwise the option silently falls back to HEVC/H.264.
+                MediaCodecInfo av1Decoder = MediaCodecHelper.findProbableSafeDecoder("video/av01", -1);
+                if (av1Decoder != null && MediaCodecHelper.isDecoderWhitelistedForAv1(av1Decoder)) {
+                    LimeLog.info("Hardware AV1 decoder available: "+av1Decoder.getName());
+                }
+                else {
+                    LimeLog.info("No usable hardware AV1 decoder; hiding the AV1 option");
+                    removeValue(PreferenceConfiguration.VIDEO_FORMAT_PREF_STRING, "forceav1", new Runnable() {
+                        @Override
+                        public void run() {
+                            setValue(PreferenceConfiguration.VIDEO_FORMAT_PREF_STRING, "auto");
+                        }
+                    });
+                }
+
                 LimeLog.info("Maximum resolution slot: "+maxSupportedResW);
 
                 if (maxSupportedResW != 0) {
@@ -664,7 +1036,7 @@ public class StreamSettings extends AppCompatActivity {
                     CheckBoxPreference hdrPref = (CheckBoxPreference) category.findPreference("checkbox_enable_hdr");
                     hdrPref.setEnabled(false);
                     hdrPref.setChecked(false);
-                    hdrPref.setSummary("Update the firmware on your NVIDIA SHIELD Android TV to enable HDR");
+                    hdrPref.setSummary(R.string.hdr_shield_firmware);
                 }
             }
 

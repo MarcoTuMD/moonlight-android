@@ -1,0 +1,120 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!--
+        Material 3 dark look shared by the home screens, the app list and every popup.
+        It reuses the settings palette so the whole app looks like one product.
+    -->
+    <style name="Base.AppTheme" parent="Theme.Material3.Dark.NoActionBar">
+        <item name="colorPrimary">@color/settings_primary</item>
+        <item name="colorOnPrimary">@color/settings_on_primary</item>
+        <item name="colorPrimaryContainer">@color/settings_primary_container</item>
+        <item name="colorOnPrimaryContainer">@color/settings_on_primary_container</item>
+        <item name="colorSecondaryContainer">@color/settings_secondary_container</item>
+        <item name="colorOnSecondaryContainer">@color/settings_on_primary_container</item>
+        <item name="colorSurface">@color/settings_surface</item>
+        <item name="colorSurfaceContainer">@color/settings_surface_container</item>
+        <item name="colorSurfaceContainerHigh">@color/settings_surface_container_high</item>
+        <item name="colorOnSurface">@color/settings_on_surface</item>
+        <item name="colorOnSurfaceVariant">@color/settings_on_surface_variant</item>
+        <item name="colorOutline">@color/settings_outline</item>
+        <item name="android:colorBackground">@color/settings_surface</item>
+
+        <!-- Popups: framework dialogs, AndroidX dialogs and context/popup menus -->
+        <item name="android:alertDialogTheme">@style/AppDialog.Framework</item>
+        <item name="alertDialogTheme">@style/AppDialog.Compat</item>
+        <item name="materialAlertDialogTheme">@style/AppDialog</item>
+        <item name="android:popupMenuStyle">@style/AppPopupMenu</item>
+        <item name="popupMenuStyle">@style/AppPopupMenu.Compat</item>
+        <item name="android:contextPopupMenuStyle">@style/AppPopupMenu.Context</item>
+    </style>
+
+    <!-- Rounded Material 3 dialog for android.app.AlertDialog and the context menu dialog -->
+    <style name="AppDialog.Framework" parent="@android:style/Theme.Material.Dialog.Alert">
+        <item name="android:windowBackground">@drawable/app_dialog_background</item>
+        <item name="android:colorBackground">@color/settings_surface_container_high</item>
+        <item name="android:colorAccent">@color/settings_primary</item>
+        <item name="android:colorPrimary">@color/settings_primary</item>
+        <item name="android:colorControlActivated">@color/settings_primary</item>
+        <item name="android:colorControlHighlight">#33D0BCFF</item>
+        <item name="android:textColorPrimary">@color/settings_on_surface</item>
+        <item name="android:textColorSecondary">@color/settings_on_surface_variant</item>
+        <item name="android:textColorAlertDialogListItem">@color/settings_on_surface</item>
+        <item name="android:windowTitleStyle">@style/AppDialog.Title</item>
+        <item name="android:buttonBarButtonStyle">@style/AppDialog.Button</item>
+        <item name="android:buttonBarPositiveButtonStyle">@style/AppDialog.Button</item>
+        <item name="android:buttonBarNegativeButtonStyle">@style/AppDialog.Button</item>
+        <item name="android:buttonBarNeutralButtonStyle">@style/AppDialog.Button</item>
+        <item name="android:listSelector">@drawable/pref_row_state</item>
+    </style>
+
+    <style name="AppDialog.Title" parent="@android:style/TextAppearance.Material.Title">
+        <item name="android:textSize">22sp</item>
+        <item name="android:textColor">@color/settings_on_surface</item>
+    </style>
+
+    <!--
+        Dialog buttons. AppCompat inflates them as MaterialButton, so they need a Material
+        button style (a plain background would be ignored and the text would vanish).
+    -->
+    <style name="AppDialog.Button" parent="Widget.Material3.Button.TextButton.Dialog">
+        <item name="android:textColor">@color/settings_primary</item>
+        <item name="android:textSize">15sp</item>
+        <item name="strokeColor">@color/app_focus_stroke</item>
+        <item name="strokeWidth">2dp</item>
+    </style>
+
+    <!--
+        AndroidX AlertDialog (preference lists, the slider dialog, confirmations): same
+        rounded surface and buttons as the framework dialogs
+    -->
+    <style name="AppDialog.Compat" parent="ThemeOverlay.Material3.Dialog.Alert">
+        <item name="android:windowBackground">@drawable/app_dialog_background</item>
+        <item name="colorPrimary">@color/settings_primary</item>
+        <item name="colorSurface">@color/settings_surface_container_high</item>
+        <item name="colorOnSurface">@color/settings_on_surface</item>
+        <item name="colorOnSurfaceVariant">@color/settings_on_surface_variant</item>
+        <item name="colorControlActivated">@color/settings_primary</item>
+        <item name="android:textColorPrimary">@color/settings_on_surface</item>
+        <item name="android:textColorSecondary">@color/settings_on_surface_variant</item>
+        <item name="buttonBarButtonStyle">@style/AppDialog.Button</item>
+        <item name="buttonBarPositiveButtonStyle">@style/AppDialog.Button</item>
+        <item name="buttonBarNegativeButtonStyle">@style/AppDialog.Button</item>
+        <item name="buttonBarNeutralButtonStyle">@style/AppDialog.Button</item>
+    </style>
+
+    <!-- Same look for Material dialogs (MaterialAlertDialogBuilder) -->
+    <style name="AppDialog" parent="ThemeOverlay.Material3.MaterialAlertDialog">
+        <item name="colorPrimary">@color/settings_primary</item>
+        <item name="colorSurface">@color/settings_surface_container_high</item>
+        <item name="colorSurfaceContainerHigh">@color/settings_surface_container_high</item>
+        <item name="colorOnSurface">@color/settings_on_surface</item>
+        <item name="colorOnSurfaceVariant">@color/settings_on_surface_variant</item>
+    </style>
+
+    <style name="AppPopupMenu" parent="@android:style/Widget.Material.PopupMenu">
+        <item name="android:popupBackground">@drawable/app_popup_background</item>
+        <item name="android:popupElevation">8dp</item>
+    </style>
+
+    <!-- Context menus open at the touch point and may cover it, like the platform style -->
+    <style name="AppPopupMenu.Context">
+        <item name="android:overlapAnchor">true</item>
+    </style>
+
+    <style name="AppPopupMenu.Compat" parent="Widget.Material3.PopupMenu">
+        <item name="android:popupBackground">@drawable/app_popup_background</item>
+    </style>
+
+    <!-- Round icon button of the home screen top bar -->
+    <style name="AppTopBarButton">
+        <item name="android:layout_width">48dp</item>
+        <item name="android:layout_height">48dp</item>
+        <item name="android:padding">12dp</item>
+        <item name="android:layout_marginStart">8dp</item>
+        <item name="android:scaleType">fitCenter</item>
+        <item name="android:background">@drawable/app_icon_button</item>
+        <item name="android:tint">@color/settings_on_surface</item>
+        <item name="android:focusable">true</item>
+        <item name="android:preferKeepClear">true</item>
+    </style>
+</resources>

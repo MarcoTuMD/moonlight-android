@@ -191,6 +191,25 @@ public class SeekBarPreference extends Preference
         return currentValue + minValue;
     }
 
+    /** The stored value formatted like the dialog shows it, e.g. "20.0 Mbps". */
+    public String getDisplayValue() {
+        // Read the stored value, since other code may write it without going through this preference
+        int value = shouldPersist() ? getPersistedInt(defaultValue) : currentValue;
+        String text;
+        if (divisor != 1) {
+            text = String.format((Locale) null, "%.1f", value / (float) divisor);
+        }
+        else {
+            text = String.valueOf(value);
+        }
+        return suffix == null ? text : text.concat(suffix.length() > 1 ? " " + suffix : suffix);
+    }
+
+    /** Redraws this row so it shows the stored value. */
+    public void refreshValue() {
+        notifyChanged();
+    }
+
     public void showDialog() {
         AlertDialog dialog = getDialog();
         updateSeekbar();

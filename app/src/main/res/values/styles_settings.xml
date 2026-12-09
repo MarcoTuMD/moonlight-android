@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Material 3 dark palette shared by the settings screen -->
+    <color name="settings_surface">#141218</color>
+    <color name="settings_surface_container">#1D1B20</color>
+    <color name="settings_surface_container_high">#2B2930</color>
+    <color name="settings_on_surface">#E6E0E9</color>
+    <color name="settings_on_surface_variant">#CAC4D0</color>
+    <color name="settings_outline">#938F99</color>
+    <color name="settings_primary">#D0BCFF</color>
+    <color name="settings_on_primary">#381E72</color>
+    <color name="settings_primary_container">#4F378B</color>
+    <color name="settings_on_primary_container">#EADDFF</color>
+    <color name="settings_secondary_container">#332D41</color>
+    <color name="settings_focus_fill">#3A3346</color>
+
+    <!-- Inherits the app theme so its popups (lists, sliders, confirmations) match the rest of the app -->
+    <style name="ModernSettingsTheme" parent="Base.AppTheme">
+        <item name="colorPrimary">@color/settings_primary</item>
+        <item name="colorOnPrimary">@color/settings_on_primary</item>
+        <item name="colorPrimaryContainer">@color/settings_primary_container</item>
+        <item name="colorOnPrimaryContainer">@color/settings_on_primary_container</item>
+        <item name="colorSecondaryContainer">@color/settings_secondary_container</item>
+        <item name="colorSurface">@color/settings_surface</item>
+        <item name="colorOnSurface">@color/settings_on_surface</item>
+        <item name="colorOnSurfaceVariant">@color/settings_on_surface_variant</item>
+        <item name="colorOutline">@color/settings_outline</item>
+        <item name="android:colorBackground">@color/settings_surface</item>
+        <item name="android:windowBackground">@color/settings_surface</item>
+        <item name="android:statusBarColor">@color/settings_surface</item>
+        <item name="android:navigationBarColor">@color/settings_surface</item>
+        <item name="preferenceTheme">@style/ModernPreferenceTheme</item>
+    </style>
+
+    <style name="ModernPreferenceTheme" parent="PreferenceThemeOverlay">
+        <item name="preferenceStyle">@style/ModernPreference</item>
+        <item name="dialogPreferenceStyle">@style/ModernPreference.Dialog</item>
+        <item name="editTextPreferenceStyle">@style/ModernPreference.EditText</item>
+        <item name="checkBoxPreferenceStyle">@style/ModernPreference.Switch</item>
+        <item name="preferenceCategoryStyle">@style/ModernPreference.Category</item>
+    </style>
+
+    <style name="ModernPreference" parent="Preference.Material">
+        <item name="android:layout">@layout/pref_modern_row</item>
+    </style>
+
+    <style name="ModernPreference.Dialog" parent="Preference.DialogPreference.Material">
+        <item name="android:layout">@layout/pref_modern_row</item>
+    </style>
+
+    <style name="ModernPreference.EditText" parent="Preference.DialogPreference.EditTextPreference.Material">
+        <item name="android:layout">@layout/pref_modern_row</item>
+    </style>
+
+    <style name="ModernPreference.Switch" parent="Preference.CheckBoxPreference.Material">
+        <item name="android:layout">@layout/pref_modern_row</item>
+        <item name="android:widgetLayout">@layout/pref_modern_switch</item>
+    </style>
+
+    <style name="ModernPreference.Category" parent="Preference.Category.Material">
+        <item name="android:layout">@layout/pref_modern_category</item>
+    </style>
+</resources>

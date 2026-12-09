@@ -220,6 +220,7 @@
     </PreferenceCategory>
 
     <PreferenceCategory
+        android:key="category_audio_settings"
         android:title="@string/category_audio_settings"
         app:iconSpaceReserved="false">
         <ListPreference
@@ -489,6 +490,7 @@
     </PreferenceCategory>
 
     <PreferenceCategory
+        android:key="category_host_settings"
         android:title="@string/category_host_settings"
         app:iconSpaceReserved="false">
         <CheckBoxPreference
@@ -506,9 +508,18 @@
     </PreferenceCategory>
 
     <PreferenceCategory
+        android:key="category_general_settings"
         android:title="@string/category_general_settings"
-        app:initialExpandedChildrenCount="1"
+        app:initialExpandedChildrenCount="2"
         app:iconSpaceReserved="false">
+        <com.limelight.preferences.LanguagePreference
+            android:defaultValue="default"
+            android:entries="@array/language_names"
+            android:entryValues="@array/language_values"
+            android:icon="@drawable/ic_language"
+            android:key="list_languages"
+            android:summary="@string/summary_language_list"
+            android:title="@string/title_language_list" />
 
         <CheckBoxPreference
             android:defaultValue="false"
@@ -993,14 +1004,6 @@
         app:initialExpandedChildrenCount="1"
         app:iconSpaceReserved="false">
 
-        <com.limelight.preferences.LanguagePreference
-            android:defaultValue="default"
-            android:entries="@array/language_names"
-            android:entryValues="@array/language_values"
-            android:icon="@drawable/ic_language"
-            android:key="list_languages"
-            android:summary="@string/summary_language_list"
-            android:title="@string/title_language_list" />
 
         <Preference
             android:key="import_special_button_file"

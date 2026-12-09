@@ -1,11 +1,14 @@
 package com.limelight.grid;
 
 import android.content.Context;
+import android.graphics.drawable.Drawable;
 import android.view.View;
 import android.widget.ImageView;
 import android.widget.ProgressBar;
 import android.widget.RelativeLayout;
 import android.widget.TextView;
+
+import androidx.appcompat.content.res.AppCompatResources;
 
 import com.limelight.PcView;
 import com.limelight.R;
@@ -89,6 +92,43 @@ public class PcGridAdapter extends GenericGridAdapter<PcView.ComputerObject> {
         }
         else {
             overlayView.setVisibility(View.GONE);
+        }
+
+        TextView statusView = parentView.findViewById(R.id.grid_status);
+        if (statusView != null) {
+            int textRes;
+            int dotColor;
+            switch (obj.details.state) {
+                case ONLINE:
+                    if (obj.details.pairState == PairingManager.PairState.NOT_PAIRED) {
+                        textRes = R.string.pc_status_not_paired;
+                        dotColor = 0xFFFFB86C;
+                    }
+                    else if (obj.details.runningGameId != 0) {
+                        textRes = R.string.pc_status_in_game;
+                        dotColor = 0xFFD0BCFF;
+                    }
+                    else {
+                        textRes = R.string.pcview_menu_header_online;
+                        dotColor = 0xFF7FD99A;
+                    }
+                    break;
+                case OFFLINE:
+                    textRes = R.string.pcview_menu_header_offline;
+                    dotColor = 0xFF938F99;
+                    break;
+                default:
+                    textRes = R.string.pcview_menu_header_unknown;
+                    dotColor = 0xFF938F99;
+                    break;
+            }
+            statusView.setText(textRes);
+            Drawable dot = AppCompatResources.getDrawable(statusView.getContext(), R.drawable.app_status_dot);
+            if (dot != null) {
+                dot = dot.mutate();
+                dot.setTint(dotColor);
+            }
+            statusView.setCompoundDrawablesRelativeWithIntrinsicBounds(dot, null, null, null);
         }
     }
 }
