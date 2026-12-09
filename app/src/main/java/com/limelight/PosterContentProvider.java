@@ -29,17 +29,25 @@ public class PosterContentProvider extends ContentProvider {
 
     static {
         sUriMatcher = new UriMatcher(UriMatcher.NO_MATCH);
-        sUriMatcher.addURI(AUTHORITY, BOXART_PATH, BOXART_URI_ID);
+        sUriMatcher.addURI(AUTHORITY, BOXART_PATH + "/*/*", BOXART_URI_ID);
     }
 
     @Override
     public ParcelFileDescriptor openFile(Uri uri, String mode) throws FileNotFoundException {
-        int match = sUriMatcher.match(uri);
-        if (match == BOXART_URI_ID) {
-            return openBoxArtFile(uri, mode);
+        if (sUriMatcher.match(uri) != BOXART_URI_ID) {
+            throw new FileNotFoundException();
         }
         return openBoxArtFile(uri, mode);
+    }
 
+    // This provider is exported so the TV launcher can read box art for our
+    // channels, which means any app can call it. The computer UUID comes straight
+    // from the URI, so refuse anything that could leave the box art directory.
+    private static boolean isSafePathComponent(String component) {
+        return component != null && !component.isEmpty()
+                && !component.equals(".") && !component.equals("..")
+                && component.indexOf('/') < 0 && component.indexOf('\\') < 0
+                && component.indexOf('\0') < 0;
     }
 
     public ParcelFileDescriptor openBoxArtFile(Uri uri, String mode) throws FileNotFoundException {
@@ -51,9 +59,19 @@ public class PosterContentProvider extends ContentProvider {
         if (segments.size() != 3) {
             throw new FileNotFoundException();
         }
-        String appId = segments.get(APP_ID_PATH_INDEX);
         String uuid = segments.get(COMPUTER_UUID_PATH_INDEX);
-        File file = mDiskAssetLoader.getFile(uuid, Integer.parseInt(appId));
+        if (!isSafePathComponent(uuid)) {
+            throw new FileNotFoundException();
+        }
+
+        int appId;
+        try {
+            appId = Integer.parseInt(segments.get(APP_ID_PATH_INDEX));
+        } catch (NumberFormatException e) {
+            throw new FileNotFoundException();
+        }
+
+        File file = mDiskAssetLoader.getFile(uuid, appId);
         if (file.exists()) {
             return ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY);
         }

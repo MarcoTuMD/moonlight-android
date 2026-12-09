@@ -100,6 +100,9 @@ android {
             resValue "string", "app_label_root", "Diana (Root)"
             resValue "string", "app_label_game", "Diana (Game)"
 
+            // Catch native memory errors on every allocation while developing
+            manifestPlaceholders = [gwpAsanMode: "always"]
+
             minifyEnabled true
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
         }
@@ -138,6 +141,10 @@ android {
             resValue "string", "app_label", "Artemis"
             resValue "string", "app_label_root", "Artemis (Root)"
             resValue "string", "app_label_game", "Artemis (Game)"
+
+            // Sampling every allocation costs CPU and RAM during the stream,
+            // so release builds keep the platform default
+            manifestPlaceholders = [gwpAsanMode: "default"]
 
             minifyEnabled true
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
