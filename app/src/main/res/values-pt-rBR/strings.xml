@@ -12,6 +12,10 @@
     <string name="pacing_smoothness">Preferir vídeo mais suave (pode aumentar significativamente a latência)</string>
     <string name="summary_frame_pacing">Especifique o equilíbrio entre latência e suavidade do vídeo</string>
     <string name="title_checkbox_disable_warnings">Desabilitar mensagens de alerta</string>
+    <string name="title_checkbox_auto_reconnect">Reconectar automaticamente</string>
+    <string name="summary_checkbox_auto_reconnect">Se a conexão cair durante a transmissão, tenta retomá-la até 3 vezes</string>
+    <string name="reconnect_in_progress">Conexão perdida. Reconectando (%1$d/%2$d)… Pressione Voltar para cancelar</string>
+    <string name="reconnect_cancelled">Reconexão cancelada</string>
     <string name="title_checkbox_enable_pip">Habilitar modo Picture-in-Picture</string>
     <string name="summary_checkbox_small_icon_mode">Diminui o tamanho dos ícones permitindo que mais aplicativos sejam visíveis na tela</string>
     <string name="dialog_text_reset_osc">Tem certeza de que deseja excluir o layout salvo dos controles de tela\?</string>

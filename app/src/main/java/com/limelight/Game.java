@@ -112,6 +112,7 @@ import androidx.core.app.NotificationManagerCompat;
 import androidx.preference.PreferenceManager;
 
 import android.os.Looper;
+import android.os.SystemClock;
 import java.nio.charset.StandardCharsets;
 import java.util.HashSet;
 import java.util.List;
@@ -219,6 +220,10 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
     private float lastAbsTouchDownX, lastAbsTouchDownY;
 
     private boolean quitOnStop = false;
+    private long streamStartedAtMs = 0;
+    private final Handler reconnectHandler = new Handler(Looper.getMainLooper());
+    private Runnable pendingReconnect;
+    private Intent reconnectIntent;
     private boolean isHidingOverlays;
     private boolean floatingButtonShown;
     private boolean overlayToggleZoomButtonShown;
@@ -267,6 +272,13 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
     public static final String EXTRA_VDISPLAY = "VirtualDisplay";
     public static final String EXTRA_SERVER_COMMANDS = "ServerCommands";
     public static final String EXTRA_DISPLAY_ID = "DisplayID";
+    // Number of automatic reconnection attempts already made for this stream
+    public static final String EXTRA_RECONNECT_ATTEMPT = "ReconnectAttempt";
+
+    private static final int MAX_RECONNECT_ATTEMPTS = 3;
+    private static final long RECONNECT_DELAY_MS = 3000;
+    // A stream that stayed up this long is considered healthy, so the attempt counter starts over
+    private static final long STABLE_STREAM_MS = 60000;
 
     public static final String CLIPBOARD_IDENTIFIER = "ArtemisStreaming";
 
@@ -1687,6 +1699,16 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
 
         instance = null;
         timerHandler.removeCallbacksAndMessages(null);
+        cancelPendingReconnect();
+
+        // Game is singleTask, so the reconnecting instance is only started once this one is gone.
+        // Otherwise the intent would be delivered to this dying instance via onNewIntent().
+        if (reconnectIntent != null) {
+            Intent intent = reconnectIntent;
+            reconnectIntent = null;
+            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            getApplicationContext().startActivity(intent);
+        }
 
         if (prefConfig.enableFullExDisplay) handleDisplayRemoved();
 
@@ -3489,6 +3511,12 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
                     displayedFailureDialog = true;
                     LimeLog.severe(stage + " failed: " + errorCode);
 
+                    // While reconnecting the network may still be coming back, so keep trying.
+                    // 403 means the host refused us, which another attempt will not fix.
+                    if (errorCode != 403 && scheduleReconnectIfPossible(false, errorCode, portTestResult)) {
+                        return;
+                    }
+
                     // If video initialization failed and the surface is still valid, display extra information for the user
                     Surface currentSurface = streamContainer.getSurface();
                     if (stage.contains("video") && currentSurface != null && currentSurface.isValid()) {
@@ -3529,6 +3557,64 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
         return false;
     }
 
+    /**
+     * Restarts this stream after an unexpected drop, by relaunching Game with the same intent once
+     * this instance is destroyed. The host keeps the app running, so the new connection resumes it.
+     *
+     * @return true if a reconnection was scheduled and no error dialog should be shown
+     */
+    private boolean scheduleReconnectIfPossible(boolean wasStreaming, int errorCode, int portTestResult) {
+        if (!prefConfig.autoReconnect || prefConfig.enableFullExDisplay || isFinishing() ||
+                !getLifecycle().getCurrentState().isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED)) {
+            return false;
+        }
+
+        // Errors that another attempt cannot fix
+        if (errorCode == MoonBridge.ML_ERROR_PROTECTED_CONTENT ||
+                errorCode == MoonBridge.ML_ERROR_FRAME_CONVERSION ||
+                (portTestResult != MoonBridge.ML_TEST_RESULT_INCONCLUSIVE && portTestResult != 0)) {
+            return false;
+        }
+
+        int previousAttempts = getIntent().getIntExtra(EXTRA_RECONNECT_ATTEMPT, 0);
+        if (wasStreaming && SystemClock.elapsedRealtime() - streamStartedAtMs >= STABLE_STREAM_MS) {
+            previousAttempts = 0;
+        }
+
+        // A first connection that never got going is most likely a setup problem the user must see
+        if (!wasStreaming && previousAttempts == 0) {
+            return false;
+        }
+
+        final int attempt = previousAttempts + 1;
+        if (attempt > MAX_RECONNECT_ATTEMPTS) {
+            LimeLog.warning("Giving up on reconnecting after " + MAX_RECONNECT_ATTEMPTS + " attempts");
+            return false;
+        }
+
+        LimeLog.info("Scheduling reconnection attempt " + attempt + "/" + MAX_RECONNECT_ATTEMPTS +
+                " after error " + errorCode);
+        Toast.makeText(this, getString(R.string.reconnect_in_progress, attempt, MAX_RECONNECT_ATTEMPTS),
+                Toast.LENGTH_LONG).show();
+
+        pendingReconnect = () -> {
+            pendingReconnect = null;
+            Intent intent = new Intent(getIntent());
+            intent.putExtra(EXTRA_RECONNECT_ATTEMPT, attempt);
+            reconnectIntent = intent;
+            finish();
+        };
+        reconnectHandler.postDelayed(pendingReconnect, RECONNECT_DELAY_MS);
+        return true;
+    }
+
+    private void cancelPendingReconnect() {
+        if (pendingReconnect != null) {
+            reconnectHandler.removeCallbacks(pendingReconnect);
+            pendingReconnect = null;
+        }
+    }
+
     private void finishSecondScreen() {
         // Otherwise screen stays connected but not working with no way of quitting it
         if (prefConfig.enableFullExDisplay) {
@@ -3565,11 +3651,17 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
                 if (!displayedFailureDialog) {
                     displayedFailureDialog = true;
                     LimeLog.severe("Connection terminated: " + errorCode);
+                    final boolean wasStreaming = connected;
                     stopConnection();
 
                     // Display the error dialog if it was an unexpected termination.
                     // Otherwise, just finish the activity immediately.
                     if (errorCode != MoonBridge.ML_ERROR_GRACEFUL_TERMINATION) {
+                        if (scheduleReconnectIfPossible(wasStreaming, errorCode, portTestResult)) {
+                            return;
+                        }
+
+
                         String message;
 
                         if (portTestResult != MoonBridge.ML_TEST_RESULT_INCONCLUSIVE && portTestResult != 0) {
@@ -3668,6 +3760,7 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
 
                 connected = true;
                 connecting = false;
+                streamStartedAtMs = SystemClock.elapsedRealtime();
                 updatePipAutoEnter();
 
                 // Hide the mouse cursor now after a short delay.
@@ -3975,6 +4068,13 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
 
     @Override
     public void onBackPressed() {
+        if (pendingReconnect != null) {
+            // Back during the countdown cancels the reconnection
+            cancelPendingReconnect();
+            Toast.makeText(this, R.string.reconnect_cancelled, Toast.LENGTH_SHORT).show();
+            finish();
+            return;
+        }
         if(prefConfig.enableBackMenu){
             showGameMenu(null);
             return;
