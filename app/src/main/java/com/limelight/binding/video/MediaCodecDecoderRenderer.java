@@ -401,6 +401,10 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
         if (av1Decoder != null) {
             LimeLog.info("Selected AV1 decoder: "+av1Decoder.getName());
         }
+        else if (prefs.videoFormat != PreferenceConfiguration.FormatOption.FORCE_AV1) {
+            // AV1 is opt-in, so this is not a missing decoder
+            LimeLog.info("AV1 not requested (video codec setting is not \"Prefer AV1\")");
+        }
         else {
             LimeLog.info("No AV1 decoder found");
         }

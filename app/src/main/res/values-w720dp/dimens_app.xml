@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Keep the form narrow on tablets and TVs -->
+    <dimen name="add_pc_side_padding">160dp</dimen>
+</resources>

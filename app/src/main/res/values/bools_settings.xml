@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Wide screens (TVs, tablets) show categories and settings side by side -->
+    <bool name="settings_two_pane">false</bool>
+</resources>

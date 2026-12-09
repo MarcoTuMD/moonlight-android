@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Round tonal icon button of the home top bar -->
+<ripple xmlns:android="http://schemas.android.com/apk/res/android"
+    android:color="#33D0BCFF">
+    <item>
+        <selector>
+            <item android:state_focused="true">
+                <shape android:shape="oval">
+                    <solid android:color="@color/settings_focus_fill" />
+                    <stroke android:width="3dp" android:color="@color/settings_primary" />
+                </shape>
+            </item>
+            <item>
+                <shape android:shape="oval">
+                    <solid android:color="@color/settings_surface_container_high" />
+                </shape>
+            </item>
+        </selector>
+    </item>
+</ripple>

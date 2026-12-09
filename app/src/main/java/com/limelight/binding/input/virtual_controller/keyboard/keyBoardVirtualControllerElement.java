@@ -16,6 +16,7 @@ import android.view.View;
 import android.widget.FrameLayout;
 
 import com.limelight.Game;
+import com.limelight.R;
 import com.limelight.binding.input.virtual_controller.VirtualController;
 
 import org.json.JSONException;
@@ -242,7 +243,7 @@ public abstract class keyBoardVirtualControllerElement extends View {
     protected void showConfigurationDialog() {
         AlertDialog.Builder alertBuilder = new AlertDialog.Builder(getContext());
 
-        alertBuilder.setTitle("Configuration");
+        alertBuilder.setTitle(R.string.virtual_controller_config_title);
 
         CharSequence functions[] = new CharSequence[]{
                 "Move",

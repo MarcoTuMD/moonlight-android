@@ -79,13 +79,21 @@ public class UiHelper {
         String locale = PreferenceConfiguration.readPreferences(activity).language;
         Configuration config = new Configuration(activity.getResources().getConfiguration());
         if (locale.equals(PreferenceConfiguration.DEFAULT_LANGUAGE)) {
+            // Follow the system language. The configuration may still hold a language chosen
+            // earlier in this process, so read the system's own configuration.
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                // On Android 13, migrate this non-default language setting into the OS native API
                 LocaleManager localeManager = activity.getSystemService(LocaleManager.class);
                 LocaleList systemLocales = localeManager.getSystemLocales();
                 if (!systemLocales.isEmpty()) {
                     config.locale = systemLocales.get(0);
                 }
+            } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+                LocaleList systemLocales = android.content.res.Resources.getSystem().getConfiguration().getLocales();
+                if (!systemLocales.isEmpty()) {
+                    config.locale = systemLocales.get(0);
+                }
+            } else {
+                config.locale = android.content.res.Resources.getSystem().getConfiguration().locale;
             }
         } else {
             // We're handling some nasty non-standard devices which cannot set locale using system config correctly

@@ -15,6 +15,7 @@ import android.view.View;
 import android.widget.FrameLayout;
 
 import com.limelight.Game;
+import com.limelight.R;
 
 import org.json.JSONException;
 import org.json.JSONObject;
@@ -185,7 +186,7 @@ public abstract class VirtualControllerElement extends View {
     protected void showConfigurationDialog() {
         AlertDialog.Builder alertBuilder = new AlertDialog.Builder(getContext());
 
-        alertBuilder.setTitle("Configuration");
+        alertBuilder.setTitle(R.string.virtual_controller_config_title);
 
         CharSequence functions[] = new CharSequence[]{
                 "Move",
