@@ -10,7 +10,7 @@ import com.limelight.profiles.ProfilesManager;
 /**
  * Adapts the bitrate between streams from how many frames the network lost. A stream that loses
  * too many frames lowers the bitrate for the next connection; a few clean streams in a row raise
- * it again, never above the bitrate the user chose.
+ * it, also past the bitrate the user chose, up to twice that bitrate.
  *
  * The adapted bitrate is kept apart from the chosen one, so the settings still show the user's
  * choice. Changing that choice starts over from it.
@@ -20,8 +20,18 @@ public final class AdaptiveBitrate {
     static final String BASE_PREF = "auto_bitrate_base_kbps";
     static final String STREAK_PREF = "auto_bitrate_clean_streak";
 
-    /** Shorter streams (about 30 s at 60 FPS) say too little about the network. */
-    static final int MIN_FRAMES = 1800;
+    /**
+     * The measurement starts this long after the stream does: frames lost while the connection
+     * settles say nothing about the network.
+     */
+    public static final long WARMUP_MS = 10000;
+    /** Shorter measurements say too little about the network. */
+    static final long MIN_DURATION_MS = 30000;
+    /**
+     * The host sends frames only when the picture changes, so a still screen sends few. Fewer
+     * frames than this make a single lost frame weigh too much.
+     */
+    static final int MIN_FRAMES = 300;
     /** Losing more than this share of frames lowers the bitrate. */
     static final double LOSSY = 0.02;
     /** Losing less than this share counts as a clean stream. */
@@ -30,6 +40,9 @@ public final class AdaptiveBitrate {
     static final double STEP_UP = 1.15;
     static final int CLEAN_STREAMS_TO_RAISE = 2;
     static final int MIN_KBPS = 500;
+    static final int MAX_KBPS = 300000;
+    /** Clean streams can raise the bitrate up to this many times the chosen one. */
+    static final int ABOVE_CHOSEN_FACTOR = 2;
 
     static final class State {
         final int kbps;
@@ -44,8 +57,9 @@ public final class AdaptiveBitrate {
     private AdaptiveBitrate() {}
 
     /** The next bitrate and clean streak after a stream that used currentKbps. */
-    static State next(int currentKbps, int chosenKbps, int cleanStreak, int totalFrames, int lostFrames) {
-        if (totalFrames < MIN_FRAMES) {
+    static State next(int currentKbps, int chosenKbps, int cleanStreak, long durationMs,
+                      int totalFrames, int lostFrames) {
+        if (durationMs < MIN_DURATION_MS || totalFrames < MIN_FRAMES) {
             return new State(currentKbps, cleanStreak);
         }
 
@@ -60,11 +74,17 @@ public final class AdaptiveBitrate {
         }
 
         int streak = cleanStreak + 1;
-        if (streak < CLEAN_STREAMS_TO_RAISE || currentKbps >= chosenKbps) {
+        int maxKbps = maxKbps(chosenKbps);
+        if (streak < CLEAN_STREAMS_TO_RAISE || currentKbps >= maxKbps) {
             return new State(currentKbps, streak);
         }
         int higher = Math.max(currentKbps + 1000, roundDownToMbps((int) (currentKbps * STEP_UP)));
-        return new State(Math.min(chosenKbps, higher), 0);
+        return new State(Math.min(maxKbps, higher), 0);
+    }
+
+    /** The highest bitrate clean streams can reach from the chosen one. */
+    static int maxKbps(int chosenKbps) {
+        return Math.max(chosenKbps, Math.min(MAX_KBPS, chosenKbps * ABOVE_CHOSEN_FACTOR));
     }
 
     private static int roundDownToMbps(int kbps) {
@@ -77,18 +97,19 @@ public final class AdaptiveBitrate {
             return chosenKbps;
         }
         int kbps = prefs.getInt(KBPS_PREF, 0);
-        return kbps > 0 && kbps <= chosenKbps ? kbps : chosenKbps;
+        return kbps > 0 && kbps <= maxKbps(chosenKbps) ? kbps : chosenKbps;
     }
 
     /**
      * Records how a stream went and saves the bitrate for the next one, in the active profile when
      * there is one. Returns the new bitrate when it changed, otherwise 0.
      */
-    public static int record(Context context, int chosenKbps, int usedKbps, int totalFrames, int lostFrames) {
+    public static int record(Context context, int chosenKbps, int usedKbps, long durationMs,
+                             int totalFrames, int lostFrames) {
         SharedPreferences overlay = ProfilesManager.getInstance().getOverlayingSharedPreferences(context);
         int streak = overlay.getInt(BASE_PREF, -1) == chosenKbps ? overlay.getInt(STREAK_PREF, 0) : 0;
 
-        State state = next(usedKbps, chosenKbps, streak, totalFrames, lostFrames);
+        State state = next(usedKbps, chosenKbps, streak, durationMs, totalFrames, lostFrames);
 
         SharedPreferences prefs = ProfilesManager.getInstance().getActivePreferences(context);
         if (prefs == null) {

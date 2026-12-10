@@ -53,14 +53,14 @@ public class AdaptiveBitrateStorageTest {
     @Test
     public void off_streamsAtTheChosenBitrate() {
         base.edit().putInt("seekbar_bitrate_kbps", 40000).apply();
-        AdaptiveBitrate.record(context, 40000, 40000, 10000, 500);
+        AdaptiveBitrate.record(context, 40000, 40000, 60000, 10000, 500);
         assertEquals(40000, PreferenceConfiguration.readPreferences(context).bitrate);
     }
 
     @Test
     public void lossyStream_lowersTheNextStreamButNotTheSetting() {
         base.edit().putInt("seekbar_bitrate_kbps", 40000).putBoolean("checkbox_auto_bitrate", true).apply();
-        assertEquals(32000, AdaptiveBitrate.record(context, 40000, 40000, 10000, 500));
+        assertEquals(32000, AdaptiveBitrate.record(context, 40000, 40000, 60000, 10000, 500));
 
         PreferenceConfiguration config = PreferenceConfiguration.readPreferences(context);
         assertEquals(32000, config.bitrate);
@@ -69,9 +69,20 @@ public class AdaptiveBitrateStorageTest {
     }
 
     @Test
+    public void cleanStreams_streamAboveTheChosenBitrate() {
+        base.edit().putInt("seekbar_bitrate_kbps", 40000).putBoolean("checkbox_auto_bitrate", true).apply();
+        AdaptiveBitrate.record(context, 40000, 40000, 60000, 10000, 0);
+        assertEquals(46000, AdaptiveBitrate.record(context, 40000, 40000, 60000, 10000, 0));
+
+        PreferenceConfiguration config = PreferenceConfiguration.readPreferences(context);
+        assertEquals(46000, config.bitrate);
+        assertEquals(40000, config.chosenBitrate);
+    }
+
+    @Test
     public void changingTheChosenBitrate_startsOver() {
         base.edit().putInt("seekbar_bitrate_kbps", 40000).putBoolean("checkbox_auto_bitrate", true).apply();
-        AdaptiveBitrate.record(context, 40000, 40000, 10000, 500);
+        AdaptiveBitrate.record(context, 40000, 40000, 60000, 10000, 500);
         base.edit().putInt("seekbar_bitrate_kbps", 60000).apply();
         assertEquals(60000, PreferenceConfiguration.readPreferences(context).bitrate);
     }
@@ -87,7 +98,7 @@ public class AdaptiveBitrateStorageTest {
         pm.add(profile);
         pm.setActive(profile.getUuid());
 
-        assertEquals(64000, AdaptiveBitrate.record(context, 80000, 80000, 10000, 500));
+        assertEquals(64000, AdaptiveBitrate.record(context, 80000, 80000, 60000, 10000, 500));
         assertEquals(64000, PreferenceConfiguration.readPreferences(context).bitrate);
 
         // The default settings did not take the profile's adapted bitrate
