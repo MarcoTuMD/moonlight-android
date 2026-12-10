@@ -2258,6 +2258,16 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
         return capabilities;
     }
 
+    /** Frames the stream sent so far, counting the ones the network lost. */
+    public int getTotalFrames() {
+        return globalVideoStats.totalFrames;
+    }
+
+    /** Frames that never arrived because the network lost them. */
+    public int getFramesLost() {
+        return globalVideoStats.framesLost;
+    }
+
     public int getAverageEndToEndLatency() {
         if (globalVideoStats.totalFramesReceived == 0) {
             return 0;

@@ -196,6 +196,10 @@
     <string name="summary_fps_list">Frames per second the PC sends. Match your TV.</string>
     <string name="title_seekbar_bitrate">Bitrate</string>
     <string name="summary_seekbar_bitrate">Higher gives a sharper picture and more network load.</string>
+    <string name="title_auto_bitrate">Adapt bitrate to the network</string>
+    <string name="summary_auto_bitrate">When a stream loses frames on the network, the next one uses a lower bitrate. After clean streams it rises back, up to the bitrate above.</string>
+    <string name="adaptive_bitrate_lowered">The network lost %1$s%% of the frames. The next stream will use %2$s Mbps.</string>
+    <string name="adaptive_bitrate_raised">The network was stable. The next stream will use %1$s Mbps.</string>
     <string name="title_seekbar_metered_bitrate">Video bitrate on metered networks</string>
     <string name="summary_seekbar_metered_bitrate">High bitrates consume more data, lower bitrates improve smoothness in metered networks.\nSet 0 for ¼ of the above bitrate settings.</string>
     <string name="suffix_seekbar_bitrate_mbps">Mbps</string>
