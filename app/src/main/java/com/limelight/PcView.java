@@ -152,6 +152,7 @@ public class PcView extends AppCompatActivity implements AdapterFragmentCallback
 
         // Set default preferences if we've never been run
         PreferenceManager.setDefaultValues(this, R.xml.preferences, false);
+        PreferenceConfiguration.resetSettingsRemovedFromTvScreen(this);
 
         // Set the correct layout for the PC grid
         pcGridAdapter.updateLayoutWithPreferences(this, PreferenceConfiguration.readPreferences(this));

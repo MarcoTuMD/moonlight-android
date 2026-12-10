@@ -6,6 +6,8 @@ import android.content.pm.PackageManager;
 import android.os.Build;
 import android.view.Display;
 
+import androidx.preference.PreferenceManager;
+
 import com.limelight.nvstream.jni.MoonBridge;
 import com.limelight.profiles.ProfilesManager;
 
@@ -712,6 +714,40 @@ private static int getFramePacingValue(Context context) {
         // https://www.nvidia.com/en-us/geforce/forums/notifications/comment/155192/
         return Build.MANUFACTURER.equalsIgnoreCase("NVIDIA") &&
                 Build.FINGERPRINT.contains("PPR1.180610.011/4079208_2235.1395");
+    }
+
+    // Settings that left the TV settings screen. Anything saved under them is cleared once,
+    // so nobody stays stuck with a value they can no longer change.
+    private static final String TV_SETTINGS_CLEANUP_DONE = "tv_settings_cleanup_v1";
+    private static final String[] SETTINGS_REMOVED_FROM_TV_SCREEN = {
+            "seekbar_metered_bitrate_kbps", "pref_low_latency_frame_balance", "checkbox_forceTightThresholds",
+            "checkbox_auto_orientation", "checkbox_auto_invert_video_resolution", "checkbox_enable_view_top_center",
+            "render_mode_list", "parallax_depth", "convergence_ratio", "balance_shift",
+            "checkbox_enable_fullexdisplay", "checkbox_gamepad_motion_fallback", "checkbox_force_device_motion",
+            "checkbox_vibrate_fallback", "checkbox_enable_device_rumble", "seekbar_vibrate_fallback_strength",
+            "checkbox_remember_mouse_mode", "checkbox_multi_touch_gestures",
+            "seekbar_trackpad_sensitivity_x", "seekbar_trackpad_sensitivity_y",
+            "checkbox_trackpad_drag_drop_vibration", "seekbar_trackpad_drag_drop_threshold",
+            "checkbox_trackpad_swap_axis", "checkbox_enable_floating_button", "checkbox_full_screen",
+            "onscreen_keyboard_autofit", "seekbar_onscreen_keyboard_height", "seekbar_onscreen_keyboard_width",
+            "list_onscreen_keyboard_align_mode", "checkbox_show_overlay_zoom_toggle_button",
+            "checkbox_remember_zoom_pan", "checkbox_enable_pip",
+            "checkbox_enable_touch_sensitivity", "checkbox_enable_global_touch_sensitivity",
+            "checkbox_enable_touch_sensitivity_rotation_auto", "seekbar_touch_sensitivity_opacity_x",
+            "seekbar_touch_sensitivity_opacity_y", "seekbar_touchpad_sensitivity_opacity",
+            "seekbar_touchpad_sensitivity_y_opacity",
+    };
+
+    public static void resetSettingsRemovedFromTvScreen(Context context) {
+        SharedPreferences prefs = PreferenceManager.getDefaultSharedPreferences(context);
+        if (prefs.getBoolean(TV_SETTINGS_CLEANUP_DONE, false)) {
+            return;
+        }
+        SharedPreferences.Editor editor = prefs.edit();
+        for (String key : SETTINGS_REMOVED_FROM_TV_SCREEN) {
+            editor.remove(key);
+        }
+        editor.putBoolean(TV_SETTINGS_CLEANUP_DONE, true).apply();
     }
 
     public static PreferenceConfiguration readPreferences(Context context) {
