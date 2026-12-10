@@ -2046,8 +2046,31 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
         return handleKeyDown(event) || super.onKeyDown(keyCode, event);
     }
 
+    // TV remotes controlled through HDMI-CEC send DPAD_CENTER from SOURCE_HDMI for OK,
+    // which the host does not treat as a select action. Send it as Enter instead.
+    private static KeyEvent remapCecSelectToEnter(KeyEvent event) {
+        if (event.getSource() == InputDevice.SOURCE_HDMI &&
+                event.getKeyCode() == KeyEvent.KEYCODE_DPAD_CENTER) {
+            return new KeyEvent(
+                    event.getDownTime(),
+                    event.getEventTime(),
+                    event.getAction(),
+                    KeyEvent.KEYCODE_ENTER,
+                    event.getRepeatCount(),
+                    event.getMetaState(),
+                    event.getDeviceId(),
+                    event.getScanCode(),
+                    event.getFlags(),
+                    event.getSource());
+        }
+
+        return event;
+    }
+
     @Override
     public boolean handleKeyDown(KeyEvent event) {
+        event = remapCecSelectToEnter(event);
+
         // Pass-through virtual navigation keys
         if ((event.getFlags() & KeyEvent.FLAG_VIRTUAL_HARD_KEY) != 0) {
             return false;
@@ -2139,6 +2162,8 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
 
     @Override
     public boolean handleKeyUp(KeyEvent event) {
+        event = remapCecSelectToEnter(event);
+
         // Pass-through virtual navigation keys
         if ((event.getFlags() & KeyEvent.FLAG_VIRTUAL_HARD_KEY) != 0) {
             return false;
