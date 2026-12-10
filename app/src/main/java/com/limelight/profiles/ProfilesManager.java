@@ -155,6 +155,29 @@ public class ProfilesManager {
         saveIfPossible();
     }
 
+    /** Like update(), for callers that need to know whether the profile reached the disk. */
+    boolean updateAndSave(SettingsProfile profile) {
+        profiles.put(profile.getUuid(), profile);
+        notifyListeners();
+        return saveIfPossible();
+    }
+
+    /**
+     * Returns the settings of the active profile, for the settings screen to read and write,
+     * or null when no profile is active.
+     */
+    public ActiveProfilePreferences getActivePreferences(Context context) {
+        if (appContext == null && context != null) {
+            appContext = context.getApplicationContext();
+        }
+        SettingsProfile active = getActive();
+        if (active == null || context == null) {
+            return null;
+        }
+        return new ActiveProfilePreferences(this,
+                active, androidx.preference.PreferenceManager.getDefaultSharedPreferences(context));
+    }
+
     public void setActive(UUID uuid) {
         activeProfileId = uuid;
         notifyListeners();

@@ -11,6 +11,7 @@ import androidx.preference.PreferenceGroup;
 import androidx.preference.PreferenceManager;
 
 import com.limelight.preferences.PreferenceConfiguration;
+import com.limelight.preferences.SharedPreferencesDataStore;
 import com.limelight.preferences.StreamSettings;
 import com.limelight.profiles.ProfilesManager;
 import com.limelight.profiles.SettingsProfile;
@@ -66,6 +67,11 @@ public class EditProfileActivity extends StreamSettings {
         findViewById(R.id.settings_actions).setVisibility(android.view.View.VISIBLE);
         findViewById(R.id.settings_action_save).setOnClickListener(v -> saveProfile());
         findViewById(R.id.settings_action_rename).setOnClickListener(v -> showRenameDialog());
+    }
+
+    @Override
+    protected void showActiveProfileNote() {
+        // The title already names the profile being edited
     }
 
     private void updateTitle() {
@@ -163,42 +169,6 @@ public class EditProfileActivity extends StreamSettings {
     }
 
     public static class ProfilePreferenceFragment extends StreamSettings.SettingsFragment {
-        private static class InMemoryPreferenceDataStore extends androidx.preference.PreferenceDataStore {
-            private final SharedPreferences prefs;
-            InMemoryPreferenceDataStore(SharedPreferences prefs) {
-                this.prefs = prefs;
-            }
-            @Override public void putString(String key, String value) { prefs.edit().putString(key, value).apply(); }
-            @Override public void putStringSet(String key, java.util.Set<String> values) { prefs.edit().putStringSet(key, values).apply(); }
-            @Override public void putInt(String key, int value) { prefs.edit().putInt(key, value).apply(); }
-            @Override public void putBoolean(String key, boolean value) { prefs.edit().putBoolean(key, value).apply(); }
-            @Override public void putFloat(String key, float value) { prefs.edit().putFloat(key, value).apply(); }
-            @Override public void putLong(String key, long value) { prefs.edit().putLong(key, value).apply(); }
-
-            @Override public String getString(String key, String defValue) { return prefs.getString(key, defValue); }
-            @Override public java.util.Set<String> getStringSet(String key, java.util.Set<String> defValues) { return prefs.getStringSet(key, defValues); }
-            @Override public int getInt(String key, int defValue) {
-                Object value = prefs.getAll().get(key);
-                if (value instanceof Number) {
-                    return ((Number) value).intValue();
-                }
-                return defValue;
-            }
-            @Override public boolean getBoolean(String key, boolean defValue) { return prefs.getBoolean(key, defValue); }
-            @Override public float getFloat(String key, float defValue) { return prefs.getFloat(key, defValue); }
-            @Override public long getLong(String key, long defValue) {
-                Object value = prefs.getAll().get(key);
-                if (value instanceof Number) {
-                    return ((Number) value).longValue();
-                }
-                return defValue;
-            }
-
-            public SharedPreferences getPrefs() {
-                return prefs;
-            }
-        }
-
         private static Map<String, Object> diff(Map<String, ?> target, Map<String, ?> newPrefs) {
             Map<String, Object> patch = new HashMap<>();
             for (Map.Entry<String, ?> entry : target.entrySet()) {
@@ -219,7 +189,7 @@ public class EditProfileActivity extends StreamSettings {
 
         @Override
         protected SharedPreferences getPrefs() {
-            return ((InMemoryPreferenceDataStore)getPreferenceManager().getPreferenceDataStore()).getPrefs();
+            return ((SharedPreferencesDataStore) getPreferenceManager().getPreferenceDataStore()).getPrefs();
         }
 
         public ProfilePreferenceFragment(EditProfileActivity context, SharedPreferences prefs) {
@@ -232,7 +202,7 @@ public class EditProfileActivity extends StreamSettings {
             EditProfileActivity act = (EditProfileActivity) requireActivity();
             SharedPreferences memPrefs = act.getInMemoryPrefs();
             // Route preference storage to in-memory prefs
-            getPreferenceManager().setPreferenceDataStore(new InMemoryPreferenceDataStore(memPrefs));
+            getPreferenceManager().setPreferenceDataStore(new SharedPreferencesDataStore(memPrefs));
 
             super.onCreatePreferences(savedInstanceState, rootKey);
 

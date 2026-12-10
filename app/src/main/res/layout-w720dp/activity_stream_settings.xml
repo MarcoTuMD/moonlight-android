@@ -29,6 +29,19 @@
             android:textColor="@color/settings_on_surface"
             android:textSize="26sp" />
 
+        <!-- Shown when a profile is active: these settings are then the profile's -->
+        <TextView
+            android:id="@+id/settings_profile_note"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="-8dp"
+            android:paddingStart="24dp"
+            android:paddingEnd="24dp"
+            android:paddingBottom="12dp"
+            android:textColor="@color/settings_primary"
+            android:textSize="14sp"
+            android:visibility="gone" />
+
         <!-- Up and down stay in each pane; only left and right move between them -->
         <com.limelight.preferences.VerticalFocusTrapLayout
             android:layout_width="match_parent"
