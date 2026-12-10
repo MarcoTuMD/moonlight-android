@@ -428,10 +428,6 @@ Confira se o Apollo está rodando no PC.</string>
     <string name="summary_import_special_button">Aparecem no menu do botão Voltar e nas teclas especiais.\nObservação: importar substitui a configuração atual. Faça um backup antes.</string>
     <string name="summary_share_performance_logs">Envia os registros por outro app.</string>
     <string name="title_share_performance_logs_button">Compartilhar registros de desempenho</string>
-    <string name="title_software_update">Atualizações do app</string>
-    <string name="summary_software_update">Abre a página de versões no GitHub.</string>
-    <string name="title_follow_update">Acompanhar pelo Obtainium</string>
-    <string name="summary_follow_update">Receba novas versões automaticamente pelo Obtainium.</string>
     <string name="title_special_key_layout">Layout das teclas especiais</string>
     <string name="title_show_virtual_key">Mostrar teclas virtuais na tela</string>
     <string name="summary_show_virtual_key">Mostra uma camada de teclas especiais virtuais na tela de toque.\nUsa a mesma opacidade do controle virtual acima.</string>
@@ -702,8 +698,6 @@ Confira se o Apollo está rodando no PC.</string>
     <string name="pc_status_in_game">Em jogo</string>
     <string name="add_pc_description">Digite o endereço IP ou o nome do PC que está rodando o Apollo ou o Sunshine. Use quando o PC não aparecer sozinho.</string>
     <string name="add_pc_button">Adicionar</string>
-    <string name="settings_group_about">Sobre</string>
-    <string name="settings_group_about_desc">Atualizações do app</string>
     <string name="settings_section_mouse">Mouse</string>
     <string name="settings_section_keyboard">Teclado</string>
     <string name="settings_section_connection">Conexão</string>

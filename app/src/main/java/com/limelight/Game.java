@@ -1356,21 +1356,12 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
     }
 
     public void setMetaKeyCaptureState(boolean enabled) {
-        // Android has native keyboard capture support starting in API 36.1. We compile
-        // against API 36, so look the method up at runtime.
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.BAKLAVA) {
-            try {
-                WindowManager.LayoutParams windowLayoutParams = getWindow().getAttributes();
-                WindowManager.LayoutParams.class
-                        .getMethod("setKeyboardCaptureEnabled", boolean.class)
-                        .invoke(windowLayoutParams, enabled);
-                getWindow().setAttributes(windowLayoutParams);
-                return;
-            } catch (NoSuchMethodException ignored) {
-                // Android 16.0 without the 16.1 API: try the Samsung API below
-            } catch (InvocationTargetException | IllegalAccessException e) {
-                e.printStackTrace();
-            }
+        // Android has native keyboard capture support starting in API 36.1
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.BAKLAVA && Build.VERSION.SDK_INT_FULL >= Build.VERSION_CODES_FULL.BAKLAVA_1) {
+            WindowManager.LayoutParams windowLayoutParams = getWindow().getAttributes();
+            windowLayoutParams.setKeyboardCaptureEnabled(enabled);
+            getWindow().setAttributes(windowLayoutParams);
+            return;
         }
 
         // This uses custom APIs present on some Samsung devices to allow capture of
@@ -4011,15 +4002,9 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
             }
         }
 
-        // Disable producer throttling on the underlying surface for reduced latency.
-        // Surface.setProducerThrottlingEnabled() is API 37; we compile against API 36.
-        if (Build.VERSION.SDK_INT >= 37) {
-            try {
-                Surface.class.getMethod("setProducerThrottlingEnabled", boolean.class)
-                        .invoke(holder.getSurface(), false);
-            } catch (ReflectiveOperationException e) {
-                LimeLog.warning("Unable to disable producer throttling: " + e);
-            }
+        // Disable producer throttling on the underlying surface for reduced latency
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.CINNAMON_BUN) {
+            holder.getSurface().setProducerThrottlingEnabled(false);
         }
     }
 

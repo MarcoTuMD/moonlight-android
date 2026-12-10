@@ -58,12 +58,6 @@
             android:src="@drawable/ic_home_add" />
 
         <ImageButton
-            android:id="@+id/helpButton"
-            style="@style/AppTopBarButton"
-            android:contentDescription="@string/help"
-            android:src="@drawable/ic_home_help" />
-
-        <ImageButton
             android:id="@+id/settingsButton"
             style="@style/AppTopBarButton"
             android:contentDescription="@string/settings_screen_title"
