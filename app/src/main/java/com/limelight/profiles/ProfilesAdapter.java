@@ -81,8 +81,10 @@ public class ProfilesAdapter extends RecyclerView.Adapter<ProfilesAdapter.Profil
                 .show();
         });
 
-        // Also make the whole row clickable to edit
+        // Also make the whole row clickable to edit. The row must not take D-pad focus:
+        // a focused row keeps focus away from the select, edit and delete buttons inside it.
         holder.itemView.setOnClickListener(v -> holder.editProfile.performClick());
+        holder.itemView.setFocusable(false);
     }
 
     @Override

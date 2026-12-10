@@ -55,6 +55,8 @@ import android.widget.EditText;
 import android.widget.Toast;
 
 import com.google.gson.Gson;
+import com.limelight.profiles.SettingsProfile;
+import com.limelight.profiles.ProfilesManager;
 import com.limelight.DebugInfoActivity;
 import com.limelight.BuildConfig;
 import com.limelight.GameMenu;
@@ -278,6 +280,10 @@ public class StreamSettings extends AppCompatActivity {
 
     /** The fragment holding the settings; the profile editor supplies one backed by the profile. */
     protected SettingsFragment createSettingsFragment() {
+        // With a profile active, the settings are the profile's: that is what the stream uses
+        if (ProfilesManager.getInstance().getActive() != null) {
+            return new ActiveProfileSettingsFragment(PreferenceConfiguration.readPreferences(this));
+        }
         return new SettingsFragment(PreferenceConfiguration.readPreferences(
                 this,
                 PreferenceManager.getDefaultSharedPreferences(this)
@@ -319,8 +325,25 @@ public class StreamSettings extends AppCompatActivity {
             prefsFragment = (SettingsFragment) restored;
         }
         setupNavigation();
+        showActiveProfileNote();
 
 //        UiHelper.notifyNewRootView(this);
+    }
+
+    /** Says under the title which profile these settings belong to, when one is active. */
+    protected void showActiveProfileNote() {
+        TextView note = findViewById(R.id.settings_profile_note);
+        SettingsProfile active = ProfilesManager.getInstance().getActive();
+        if (note == null) {
+            return;
+        }
+        if (active != null) {
+            note.setText(getString(R.string.profile_manager_active_profile, active.getName()));
+            note.setVisibility(View.VISIBLE);
+        }
+        else {
+            note.setVisibility(View.GONE);
+        }
     }
 
     @Override
@@ -393,6 +416,34 @@ public class StreamSettings extends AppCompatActivity {
         outState.putString(STATE_LANGUAGE_AT_OPEN, languageAtOpen);
         if (selectedGroup != null && (twoPane || isShowingPhoneDetail())) {
             outState.putInt(STATE_SELECTED_GROUP, SettingsGroup.ALL.indexOf(selectedGroup));
+        }
+    }
+
+    /** Settings that read and write the active profile instead of the default settings. */
+    public static class ActiveProfileSettingsFragment extends SettingsFragment {
+        private SharedPreferences profilePrefs;
+
+        public ActiveProfileSettingsFragment(PreferenceConfiguration prefCfg) {
+            super(prefCfg);
+        }
+
+        // Required by the framework to restore the fragment, e.g. when the activity is recreated
+        public ActiveProfileSettingsFragment() {
+        }
+
+        @Override
+        protected SharedPreferences getPrefs() {
+            return profilePrefs != null ? profilePrefs : super.getPrefs();
+        }
+
+        @Override
+        public void onCreatePreferences(Bundle savedInstanceState, String rootKey) {
+            // If the profile was turned off meanwhile, this falls back to the default settings
+            profilePrefs = ProfilesManager.getInstance().getActivePreferences(requireContext());
+            if (profilePrefs != null) {
+                getPreferenceManager().setPreferenceDataStore(new SharedPreferencesDataStore(profilePrefs));
+            }
+            super.onCreatePreferences(savedInstanceState, rootKey);
         }
     }
 
