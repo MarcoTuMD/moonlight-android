@@ -522,6 +522,13 @@ public class MediaCodecHelper {
         //
         // NB: Even on Android 10, this optimization still provides significant
         // performance gains on Pixel 2.
+        //
+        // MediaTek decoders are in the reference frame invalidation lists, but c2.mtk.hevc.decoder
+        // on TCL Android 14 TVs refuses KEY_OPERATING_RATE=32767 in start(), which fails every try
+        // that carries it and leaves the decoder with no low-latency option at all.
+        if (isDecoderInList(mtkDecoderPrefixes, decoderName)) {
+            return false;
+        }
         return Build.VERSION.SDK_INT >= Build.VERSION_CODES.M &&
                 (
                         isDecoderInList(qualcommDecoderPrefixes, decoderName)
@@ -665,8 +672,7 @@ public class MediaCodecHelper {
                     safeSet(videoFormat, "vendor.mtk.vdec.drop.nonref.frame", 0);
                     safeSet(videoFormat, "vendor.mtk.vdec.frame-drop.policy", 0);
 
-                    // Standard Android hints
-                    safeSet(videoFormat, MediaFormat.KEY_OPERATING_RATE, (int) Short.MAX_VALUE);
+                    // Standard Android hints. No KEY_OPERATING_RATE: see decoderSupportsMaxOperatingRate().
                     safeSet(videoFormat, MediaFormat.KEY_PRIORITY, 0);
                 }
                 setNewOption = true;
