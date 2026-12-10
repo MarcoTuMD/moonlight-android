@@ -50,47 +50,56 @@ public class AdaptiveBitrateStorageTest {
         ProfilesManager.getInstance().load(context);
     }
 
-    @Test
-    public void off_streamsAtTheChosenBitrate() {
-        base.edit().putInt("seekbar_bitrate_kbps", 40000).apply();
-        AdaptiveBitrate.record(context, 40000, 40000, 60000, 10000, 500);
-        assertEquals(40000, PreferenceConfiguration.readPreferences(context).bitrate);
+    private int bitrate() {
+        return PreferenceConfiguration.readPreferences(context).bitrate;
     }
 
     @Test
-    public void lossyStream_lowersTheNextStreamButNotTheSetting() {
-        base.edit().putInt("seekbar_bitrate_kbps", 40000).putBoolean("checkbox_auto_bitrate", true).apply();
-        assertEquals(32000, AdaptiveBitrate.record(context, 40000, 40000, 60000, 10000, 500));
+    public void lossyStream_lowersTheBitrateSetting() {
+        base.edit().putInt("seekbar_bitrate_kbps", 40000).putBoolean("checkbox_auto_bitrate", true).putString("list_auto_bitrate_streams", "1").apply();
+        assertEquals(32000, AdaptiveBitrate.record(context, 40000, 60000, 10000, 500, 60));
 
-        PreferenceConfiguration config = PreferenceConfiguration.readPreferences(context);
-        assertEquals(32000, config.bitrate);
-        assertEquals(40000, config.chosenBitrate);
-        assertEquals(40000, base.getInt("seekbar_bitrate_kbps", 0));
+        assertEquals(32000, base.getInt("seekbar_bitrate_kbps", 0));
+        assertEquals(32000, bitrate());
     }
 
     @Test
-    public void cleanStreams_streamAboveTheChosenBitrate() {
+    public void cleanStreams_raisePastThePickedBitrateUpToTwiceIt() {
         base.edit().putInt("seekbar_bitrate_kbps", 40000).putBoolean("checkbox_auto_bitrate", true).apply();
-        AdaptiveBitrate.record(context, 40000, 40000, 60000, 10000, 0);
-        assertEquals(46000, AdaptiveBitrate.record(context, 40000, 40000, 60000, 10000, 0));
-
-        PreferenceConfiguration config = PreferenceConfiguration.readPreferences(context);
-        assertEquals(46000, config.bitrate);
-        assertEquals(40000, config.chosenBitrate);
+        for (int i = 0; i < 20; i++) {
+            AdaptiveBitrate.record(context, bitrate(), 60000, 10000, 0, 60);
+        }
+        assertEquals(80000, bitrate());
     }
 
     @Test
-    public void changingTheChosenBitrate_startsOver() {
+    public void pickingABitrateByHand_startsOverFromIt() {
         base.edit().putInt("seekbar_bitrate_kbps", 40000).putBoolean("checkbox_auto_bitrate", true).apply();
-        AdaptiveBitrate.record(context, 40000, 40000, 60000, 10000, 500);
-        base.edit().putInt("seekbar_bitrate_kbps", 60000).apply();
-        assertEquals(60000, PreferenceConfiguration.readPreferences(context).bitrate);
+        AdaptiveBitrate.record(context, 40000, 60000, 10000, 0, 60);
+        assertEquals(46000, AdaptiveBitrate.record(context, 40000, 60000, 10000, 0, 60));
+
+        // The user picks 20 Mbps: the next raise needs two new clean streams and stops at 40
+        base.edit().putInt("seekbar_bitrate_kbps", 20000).apply();
+        assertEquals(0, AdaptiveBitrate.record(context, 20000, 60000, 10000, 0, 60));
+        assertEquals(23000, AdaptiveBitrate.record(context, 20000, 60000, 10000, 0, 60));
+        for (int i = 0; i < 20; i++) {
+            AdaptiveBitrate.record(context, bitrate(), 60000, 10000, 0, 60);
+        }
+        assertEquals(40000, bitrate());
     }
 
     @Test
-    public void activeProfile_keepsItsOwnAdaptedBitrate() {
-        base.edit().putInt("seekbar_bitrate_kbps", 40000).putBoolean("checkbox_auto_bitrate", true).apply();
+    public void noBitrateSavedYet_startsFromTheOneTheStreamUsed() {
+        base.edit().putBoolean("checkbox_auto_bitrate", true).putString("list_auto_bitrate_streams", "1").apply();
+        assertEquals(8000, AdaptiveBitrate.record(context, 10000, 60000, 10000, 500, 60));
+        assertEquals(8000, bitrate());
+    }
+
+    @Test
+    public void activeProfile_keepsItsOwnBitrate() {
+        base.edit().putInt("seekbar_bitrate_kbps", 40000).putBoolean("checkbox_auto_bitrate", true).putString("list_auto_bitrate_streams", "1").apply();
         Map<String, Object> options = new HashMap<>();
+        // Numbers come back from the profile's JSON as Doubles
         options.put("seekbar_bitrate_kbps", 80000.0);
         options.put("checkbox_auto_bitrate", true);
         SettingsProfile profile = new SettingsProfile(UUID.randomUUID(), "4K", 0, 0, options);
@@ -98,11 +107,80 @@ public class AdaptiveBitrateStorageTest {
         pm.add(profile);
         pm.setActive(profile.getUuid());
 
-        assertEquals(64000, AdaptiveBitrate.record(context, 80000, 80000, 60000, 10000, 500));
-        assertEquals(64000, PreferenceConfiguration.readPreferences(context).bitrate);
+        assertEquals(64000, AdaptiveBitrate.record(context, 80000, 60000, 10000, 500, 60));
+        assertEquals(64000, bitrate());
 
-        // The default settings did not take the profile's adapted bitrate
+        // The default settings did not change
         pm.setActive(null);
-        assertEquals(40000, PreferenceConfiguration.readPreferences(context).bitrate);
+        assertEquals(40000, bitrate());
+    }
+
+    @Test
+    public void streamsToChange_comesFromTheSetting() {
+        base.edit().putInt("seekbar_bitrate_kbps", 40000).putBoolean("checkbox_auto_bitrate", true)
+                .putString("list_auto_bitrate_streams", "1").apply();
+        assertEquals(46000, AdaptiveBitrate.record(context, 40000, 60000, 10000, 0, 60));
+    }
+
+    @Test
+    public void lossyStreams_lowerAfterTwoInARowByDefault() {
+        base.edit().putInt("seekbar_bitrate_kbps", 40000).putBoolean("checkbox_auto_bitrate", true).apply();
+        assertEquals(0, AdaptiveBitrate.record(context, 40000, 60000, 10000, 500, 60));
+        assertEquals(40000, bitrate());
+        assertEquals(32000, AdaptiveBitrate.record(context, 40000, 60000, 10000, 500, 60));
+        assertEquals(32000, bitrate());
+    }
+
+    @Test
+    public void decoderCrash_lowersAtOnceAndSavesRightAway() {
+        base.edit().putInt("seekbar_bitrate_kbps", 80000).putBoolean("checkbox_auto_bitrate", true)
+                .putString("list_auto_bitrate_streams", "1").apply();
+        // Two clean streams took it to 105 Mbps
+        AdaptiveBitrate.record(context, 80000, 60000, 10000, 0, 60);
+        AdaptiveBitrate.record(context, bitrate(), 60000, 10000, 0, 60);
+        assertEquals(105000, bitrate());
+
+        // One step back, to the bitrate that held
+        assertEquals(92000, AdaptiveBitrate.recordDecoderCrash(context, 105000));
+        assertEquals(92000, bitrate());
+        // Clean streams no longer climb back to the bitrate that crashed
+        for (int i = 0; i < 20; i++) {
+            AdaptiveBitrate.record(context, bitrate(), 60000, 10000, 0, 60);
+        }
+        assertEquals(92000, bitrate());
+
+        assertEquals(80000, AdaptiveBitrate.recordDecoderCrash(context, 92000));
+        // Back at the chosen bitrate, a crash takes a fifth off
+        assertEquals(64000, AdaptiveBitrate.recordDecoderCrash(context, 80000));
+    }
+
+    @Test
+    public void risingAndLosing_settlesInsteadOfLooping() {
+        base.edit().putInt("seekbar_bitrate_kbps", 80000).putBoolean("checkbox_auto_bitrate", true)
+                .putString("list_auto_bitrate_streams", "1").apply();
+        // The network holds 92 Mbps but not 105
+        int lowered = 0;
+        for (int i = 0; i < 30; i++) {
+            int lost = bitrate() >= 105000 ? 500 : 0;
+            if (AdaptiveBitrate.record(context, bitrate(), 60000, 10000, lost, 60) > 0 && lost > 0) {
+                lowered++;
+            }
+            if (i > 2) {
+                assertEquals("stream " + i, true, bitrate() >= 92000);
+            }
+        }
+        // Once on the way up, then a try of 105 after 2, 4 and 8 clean streams at 92
+        assertEquals(4, lowered);
+    }
+
+    @Test
+    public void pickingABitrateByHand_clearsTheCeilings() {
+        base.edit().putInt("seekbar_bitrate_kbps", 80000).putBoolean("checkbox_auto_bitrate", true)
+                .putString("list_auto_bitrate_streams", "1").apply();
+        AdaptiveBitrate.recordDecoderCrash(context, 80000);
+        assertEquals(64000, bitrate());
+
+        base.edit().putInt("seekbar_bitrate_kbps", 80000).apply();
+        assertEquals(92000, AdaptiveBitrate.record(context, 80000, 60000, 10000, 0, 60));
     }
 }

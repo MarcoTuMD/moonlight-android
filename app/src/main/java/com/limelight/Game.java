@@ -192,6 +192,8 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
     private long adaptiveStartMs;
     private int adaptiveStartFrames;
     private int adaptiveStartLost;
+    private int adaptiveStartLoaded;
+    private long adaptiveStartBytes;
     private final Runnable adaptiveMeasureStart = this::startAdaptiveMeasurement;
     private boolean displayedFailureDialog = false;
     private boolean connecting = false;
@@ -695,6 +697,14 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
                         // We must use commit because the app will crash when we return from this function
                         tombstonePrefs.edit().putInt("CrashCount", tombstonePrefs.getInt("CrashCount", 0) + 1).commit();
                         reportedCrash = true;
+
+                        // A decoder that crashes may be past what it can take: lower the bitrate now,
+                        // as the stream will not end normally to be recorded
+                        if (prefConfig.autoBitrate && !meteredNetwork && streamStartedAtMs > 0) {
+                            int kbps = AdaptiveBitrate.recordDecoderCrash(Game.this, prefConfig.bitrate);
+                            LimeLog.info("Adaptive bitrate: decoder crashed at " + prefConfig.bitrate +
+                                    " kbps, next " + kbps + " kbps");
+                        }
                     }
                 },
                 tombstonePrefs.getInt("CrashCount", 0),
@@ -1880,7 +1890,8 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
             }
 
             timerHandler.removeCallbacks(adaptiveMeasureStart);
-            if (prefConfig.autoBitrate && !meteredNetwork && adaptiveStartMs > 0) {
+            // Whichever way the stream ends (disconnect, quit session, back), as long as it connected
+            if (prefConfig.autoBitrate && !meteredNetwork && streamStartedAtMs > 0) {
                 recordStreamForAdaptiveBitrate();
             }
 
@@ -1918,16 +1929,27 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
         adaptiveStartMs = SystemClock.elapsedRealtime();
         adaptiveStartFrames = decoderRenderer.getTotalFrames();
         adaptiveStartLost = decoderRenderer.getFramesLost();
+        adaptiveStartLoaded = decoderRenderer.getLoadedSeconds();
+        adaptiveStartBytes = decoderRenderer.getTotalBytes();
     }
 
     private void recordStreamForAdaptiveBitrate() {
-        long durationMs = SystemClock.elapsedRealtime() - adaptiveStartMs;
-        int total = decoderRenderer.getTotalFrames() - adaptiveStartFrames;
-        int lost = decoderRenderer.getFramesLost() - adaptiveStartLost;
-        int newKbps = AdaptiveBitrate.record(this, prefConfig.chosenBitrate, prefConfig.bitrate,
-                durationMs, total, lost);
+        long durationMs = adaptiveStartMs > 0 ? SystemClock.elapsedRealtime() - adaptiveStartMs : 0;
+        int total = adaptiveStartMs > 0 ? decoderRenderer.getTotalFrames() - adaptiveStartFrames : 0;
+        int lost = adaptiveStartMs > 0 ? decoderRenderer.getFramesLost() - adaptiveStartLost : 0;
+        if (!AdaptiveBitrate.counts(durationMs, total)) {
+            // Say so, or a stream that changed nothing looks like the adaptation did not run
+            LimeLog.info("Adaptive bitrate: stream too short to count (" + total + " frames in " +
+                    durationMs / 1000 + " s measured)");
+            Toast.makeText(getApplicationContext(), getString(R.string.adaptive_bitrate_too_short,
+                    AdaptiveBitrate.minStreamMs() / 1000), Toast.LENGTH_LONG).show();
+            return;
+        }
+        int loaded = decoderRenderer.getLoadedSeconds() - adaptiveStartLoaded;
+        long averageKbps = durationMs > 0 ? (decoderRenderer.getTotalBytes() - adaptiveStartBytes) * 8 / durationMs : 0;
+        int newKbps = AdaptiveBitrate.record(this, prefConfig.bitrate, durationMs, total, lost, loaded);
         LimeLog.info("Adaptive bitrate: " + lost + " of " + total + " frames lost in " + durationMs / 1000 +
-                " s at " +
+                " s (average " + averageKbps + " kbps, " + loaded + " s near the bitrate) at " +
                 prefConfig.bitrate + " kbps, next " + (newKbps > 0 ? newKbps : prefConfig.bitrate) + " kbps");
         if (newKbps == 0) {
             return;

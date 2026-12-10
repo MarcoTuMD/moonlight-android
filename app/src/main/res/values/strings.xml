@@ -197,9 +197,12 @@
     <string name="title_seekbar_bitrate">Bitrate</string>
     <string name="summary_seekbar_bitrate">Higher gives a sharper picture and more network load.</string>
     <string name="title_auto_bitrate">Adapt bitrate to the network</string>
-    <string name="summary_auto_bitrate">When a stream loses frames on the network, the next one uses a lower bitrate. After clean streams it rises, even past the bitrate above, up to twice it.</string>
+    <string name="summary_auto_bitrate">The bitrate above changes with use: it drops after streams that lose frames on the network and rises after clean streams, up to twice the last bitrate you picked. A bitrate that lost frames or froze the stream is remembered, so it settles just below it instead of climbing back into it.</string>
+    <string name="title_auto_bitrate_streams">Streams to change the bitrate</string>
+    <string name="summary_auto_bitrate_streams">How many streams in a row with loss lower the bitrate, and how many without loss raise it.</string>
     <string name="adaptive_bitrate_lowered">The network lost %1$s%% of the frames. The next stream will use %2$s Mbps.</string>
     <string name="adaptive_bitrate_raised">The network was stable. The next stream will use %1$s Mbps.</string>
+    <string name="adaptive_bitrate_too_short">Stream too short or too still to judge the network (it takes about %1$d s with a moving picture). The bitrate did not change.</string>
     <string name="title_seekbar_metered_bitrate">Video bitrate on metered networks</string>
     <string name="summary_seekbar_metered_bitrate">High bitrates consume more data, lower bitrates improve smoothness in metered networks.\nSet 0 for ¼ of the above bitrate settings.</string>
     <string name="suffix_seekbar_bitrate_mbps">Mbps</string>

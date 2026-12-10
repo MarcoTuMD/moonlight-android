@@ -165,9 +165,12 @@ Confira se o Apollo está rodando no PC.</string>
     <string name="title_seekbar_bitrate">Taxa de bits</string>
     <string name="summary_seekbar_bitrate">Mais alta deixa a imagem mais nítida e pesa mais na rede.</string>
     <string name="title_auto_bitrate">Adaptar a taxa de bits à rede</string>
-    <string name="summary_auto_bitrate">Quando um stream perde quadros na rede, o próximo usa uma taxa menor. Depois de streams sem perda, ela sobe, podendo passar da taxa escolhida acima, até o dobro dela.</string>
+    <string name="summary_auto_bitrate">A taxa de bits acima muda com o uso: cai depois de streams que perdem quadros na rede e sobe depois de streams sem perda, até o dobro do último valor que você escolheu. Uma taxa que perdeu quadros ou travou o stream fica guardada, e a taxa se firma logo abaixo dela em vez de voltar a subir até ela.</string>
+    <string name="title_auto_bitrate_streams">Streams para mudar a taxa</string>
+    <string name="summary_auto_bitrate_streams">Quantos streams seguidos com perda fazem a taxa cair, e quantos sem perda fazem ela subir.</string>
     <string name="adaptive_bitrate_lowered">A rede perdeu %1$s%% dos quadros. O próximo stream vai usar %2$s Mbps.</string>
     <string name="adaptive_bitrate_raised">A rede ficou estável. O próximo stream vai usar %1$s Mbps.</string>
+    <string name="adaptive_bitrate_too_short">Stream curto ou parado demais para avaliar a rede (são precisos uns %1$d s com imagem em movimento). A taxa de bits não mudou.</string>
     <string name="title_checkbox_stretch_video">Esticar vídeo para tela cheia</string>
     <string name="resolution_prefix_native">Nativa</string>
     <string name="resolution_prefix_native_fullscreen">Nativa Tela Cheia</string>

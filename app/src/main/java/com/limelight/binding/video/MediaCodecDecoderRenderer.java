@@ -18,6 +18,7 @@ import com.limelight.LimeLog;
 import com.limelight.R;
 import com.limelight.nvstream.av.video.VideoDecoderRenderer;
 import com.limelight.nvstream.jni.MoonBridge;
+import com.limelight.preferences.AdaptiveBitrate;
 import com.limelight.preferences.PreferenceConfiguration;
 import com.limelight.utils.Stereo3DRenderer;
 import com.limelight.utils.TrafficStatsHelper;
@@ -182,6 +183,10 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
     private int lastFrameNumber;
     private int refreshRate;
     private PreferenceConfiguration prefs;
+    // Video data received in the current stats window, and the seconds that came close to the bitrate
+    private long windowBytes;
+    private long totalBytes;
+    private int loadedSeconds;
 
     private float minDecodeTime = Float.MAX_VALUE;
     private String minDecodeTimeFullLog = "";
@@ -1772,6 +1777,9 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
             return MoonBridge.DR_OK;
         }
 
+        windowBytes += decodeUnitLength;
+        totalBytes += decodeUnitLength;
+
         if (lastFrameNumber == 0) {
             activeWindowVideoStats.measurementStartTimestamp = SystemClock.uptimeMillis();
         } else if (frameNumber != lastFrameNumber && frameNumber != lastFrameNumber + 1) {
@@ -1908,6 +1916,12 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
                     minDecodeTimeFullLog = fullLog;
                 }
             }
+            long windowMs = SystemClock.uptimeMillis() - activeWindowVideoStats.measurementStartTimestamp;
+            // Bits per millisecond are kilobits per second
+            if (windowMs > 0 && windowBytes * 8 / windowMs >= prefs.bitrate * AdaptiveBitrate.LOADED_SHARE) {
+                loadedSeconds++;
+            }
+            windowBytes = 0;
             globalVideoStats.add(activeWindowVideoStats);
             lastWindowVideoStats.copy(activeWindowVideoStats);
             activeWindowVideoStats.clear();
@@ -2261,6 +2275,16 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
     /** Frames the stream sent so far, counting the ones the network lost. */
     public int getTotalFrames() {
         return globalVideoStats.totalFrames;
+    }
+
+    /** Seconds in which the video data received came close to the bitrate. */
+    public int getLoadedSeconds() {
+        return loadedSeconds;
+    }
+
+    /** Video data received so far in the stream. */
+    public long getTotalBytes() {
+        return totalBytes;
     }
 
     /** Frames that never arrived because the network lost them. */
