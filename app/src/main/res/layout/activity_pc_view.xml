@@ -44,6 +44,13 @@
                 android:textSize="14sp" />
         </LinearLayout>
 
+        <TextView
+            android:id="@+id/profilesButton"
+            style="@style/AppTopBarPillButton"
+            android:contentDescription="@string/profile_manager_choose_profile"
+            android:drawableStart="@drawable/ic_profile_small"
+            android:text="@string/profile_manager_choose_profile" />
+
         <ImageButton
             android:id="@+id/manuallyAddPc"
             style="@style/AppTopBarButton"
@@ -102,15 +109,5 @@
         </RelativeLayout>
 
     </RelativeLayout>
-
-    <com.google.android.material.floatingactionbutton.ExtendedFloatingActionButton
-        android:id="@+id/profilesButton"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_alignParentBottom="true"
-        android:layout_alignParentEnd="true"
-        android:layout_margin="24dp"
-        android:contentDescription="@string/profile_manager_choose_profile"
-        app:icon="@drawable/ic_profiles" />
 
 </RelativeLayout>
