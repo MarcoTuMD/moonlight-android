@@ -36,7 +36,11 @@ jobs:
 
       - name: Install the NDK this project builds with
         run: |
-          NDK_VERSION=$(sed -n 's/^ *ndkVersion "\(.*\)"/\1/p' app/build.gradle)
+          NDK_VERSION=$(sed -n 's/^ *ndkVersion *=\{0,1\} *"\(.*\)"/\1/p' app/build.gradle)
+          if [ -z "$NDK_VERSION" ]; then
+            echo "::error::Could not read ndkVersion from app/build.gradle"
+            exit 1
+          fi
           echo "Installing NDK $NDK_VERSION"
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;$NDK_VERSION" > /dev/null
 

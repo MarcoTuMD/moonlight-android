@@ -1,20 +1,7 @@
 // Top-level build file where you can add configuration options common to all sub-projects/modules.
-buildscript {
-    repositories {
-        mavenCentral()
-        google()
-    }
-    dependencies {
-        classpath 'com.android.tools.build:gradle:8.13.0'
-    }
-}
-
-allprojects {
-    repositories {
-        mavenCentral()
-        google()
-        maven { url = uri("https://jitpack.io") }
-    }
+// Plugin and dependency repositories are declared in settings.gradle.
+plugins {
+    id 'com.android.application' version '9.5.3' apply false
 }
 
 // Aggregate all variant/unit tests under the root `test` task
@@ -39,7 +26,7 @@ subprojects { subProj ->
         // Verbose console output for test status
         testLogging {
             events "passed", "failed", "skipped"
-            exceptionFormat "full"
+            exceptionFormat = "full"
             showStandardStreams = true
         }
     }

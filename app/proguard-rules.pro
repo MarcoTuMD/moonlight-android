@@ -1,6 +1,11 @@
 # Don't obfuscate code
 -dontobfuscate
 
+# AGP 9 only offers the default rules that let R8 optimize. Keep R8 from
+# optimizing, as the old proguard-android.txt did, so the app's code stays as
+# it was. Turning optimization on is a separate change to test on devices.
+-dontoptimize
+
 # Our code
 -keep class com.limelight.binding.input.evdev.* {*;}
 
