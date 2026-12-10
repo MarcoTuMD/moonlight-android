@@ -36,6 +36,17 @@
 <!--        app:aperture_middle_color="#6CD2F8">-->
 <!--    </com.limelight.ui.ApertureViewGroup>-->
 
+    <!-- 1px view above the video, shown and redrawn each second on MediaTek TVs
+         so the window is never entirely see-through and unchanging over the video -->
+    <View
+        android:id="@+id/uiLayerKeepAlive"
+        android:layout_width="1px"
+        android:layout_height="1px"
+        android:layout_gravity="top|start"
+        android:importantForAccessibility="no"
+        android:visibility="gone"
+        tools:ignore="PxUsage" />
+
     <TextView
         android:id="@+id/notificationOverlay"
         android:layout_width="wrap_content"
