@@ -188,6 +188,11 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
     public NvConnection conn;
     private SpinnerDialog spinner;
     private boolean meteredNetwork;
+    // Frame counts and time when the adaptive bitrate starts measuring, after the warmup
+    private long adaptiveStartMs;
+    private int adaptiveStartFrames;
+    private int adaptiveStartLost;
+    private final Runnable adaptiveMeasureStart = this::startAdaptiveMeasurement;
     private boolean displayedFailureDialog = false;
     private boolean connecting = false;
     public boolean connected = false;
@@ -1874,7 +1879,8 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
                 }
             }
 
-            if (prefConfig.autoBitrate && !meteredNetwork) {
+            timerHandler.removeCallbacks(adaptiveMeasureStart);
+            if (prefConfig.autoBitrate && !meteredNetwork && adaptiveStartMs > 0) {
                 recordStreamForAdaptiveBitrate();
             }
 
@@ -1908,11 +1914,20 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
         finish();
     }
 
+    private void startAdaptiveMeasurement() {
+        adaptiveStartMs = SystemClock.elapsedRealtime();
+        adaptiveStartFrames = decoderRenderer.getTotalFrames();
+        adaptiveStartLost = decoderRenderer.getFramesLost();
+    }
+
     private void recordStreamForAdaptiveBitrate() {
-        int total = decoderRenderer.getTotalFrames();
-        int lost = decoderRenderer.getFramesLost();
-        int newKbps = AdaptiveBitrate.record(this, prefConfig.chosenBitrate, prefConfig.bitrate, total, lost);
-        LimeLog.info("Adaptive bitrate: " + lost + " of " + total + " frames lost at " +
+        long durationMs = SystemClock.elapsedRealtime() - adaptiveStartMs;
+        int total = decoderRenderer.getTotalFrames() - adaptiveStartFrames;
+        int lost = decoderRenderer.getFramesLost() - adaptiveStartLost;
+        int newKbps = AdaptiveBitrate.record(this, prefConfig.chosenBitrate, prefConfig.bitrate,
+                durationMs, total, lost);
+        LimeLog.info("Adaptive bitrate: " + lost + " of " + total + " frames lost in " + durationMs / 1000 +
+                " s at " +
                 prefConfig.bitrate + " kbps, next " + (newKbps > 0 ? newKbps : prefConfig.bitrate) + " kbps");
         if (newKbps == 0) {
             return;
@@ -3864,6 +3879,10 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
                 connected = true;
                 connecting = false;
                 streamStartedAtMs = SystemClock.elapsedRealtime();
+                if (prefConfig.autoBitrate && !meteredNetwork) {
+                    timerHandler.removeCallbacks(adaptiveMeasureStart);
+                    timerHandler.postDelayed(adaptiveMeasureStart, AdaptiveBitrate.WARMUP_MS);
+                }
                 updatePipAutoEnter();
 
                 // Hide the mouse cursor now after a short delay.

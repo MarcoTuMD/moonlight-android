@@ -235,7 +235,7 @@ public class PreferenceConfiguration {
     public static final String RES_NATIVE = "Native";
 
     public int width, height, bitrate;
-    /** The bitrate the user chose; bitrate is lower while the adaptive bitrate has lowered it. */
+    /** The bitrate the user chose; bitrate differs while the adaptive bitrate has changed it. */
     public int chosenBitrate;
     public boolean autoBitrate;
     public float fps;
