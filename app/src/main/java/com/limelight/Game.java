@@ -1356,6 +1356,23 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
     }
 
     public void setMetaKeyCaptureState(boolean enabled) {
+        // Android has native keyboard capture support starting in API 36.1. We compile
+        // against API 36, so look the method up at runtime.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.BAKLAVA) {
+            try {
+                WindowManager.LayoutParams windowLayoutParams = getWindow().getAttributes();
+                WindowManager.LayoutParams.class
+                        .getMethod("setKeyboardCaptureEnabled", boolean.class)
+                        .invoke(windowLayoutParams, enabled);
+                getWindow().setAttributes(windowLayoutParams);
+                return;
+            } catch (NoSuchMethodException ignored) {
+                // Android 16.0 without the 16.1 API: try the Samsung API below
+            } catch (InvocationTargetException | IllegalAccessException e) {
+                e.printStackTrace();
+            }
+        }
+
         // This uses custom APIs present on some Samsung devices to allow capture of
         // meta key events while streaming.
         try {
@@ -1373,8 +1390,9 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
             else {
                 LimeLog.warning("SemWindowManager.getInstance() returned null");
             }
-        } catch (ClassNotFoundException | NoSuchMethodException | InvocationTargetException |
-                 IllegalAccessException e) {
+        } catch (ClassNotFoundException ignored) {
+            // Not a Samsung device
+        } catch (NoSuchMethodException | InvocationTargetException | IllegalAccessException e) {
             e.printStackTrace();
         }
     }
