@@ -235,8 +235,6 @@ public class PreferenceConfiguration {
     public static final String RES_NATIVE = "Native";
 
     public int width, height, bitrate;
-    /** The bitrate the user chose; bitrate differs while the adaptive bitrate has changed it. */
-    public int chosenBitrate;
     public boolean autoBitrate;
     public float fps;
 //    public String customBitrate;
@@ -880,11 +878,7 @@ private static int getFramePacingValue(Context context) {
         if (config.bitrate == 0) {
             config.bitrate = getDefaultBitrate(context);
         }
-        config.chosenBitrate = config.bitrate;
         config.autoBitrate = prefs.getBoolean(AUTO_BITRATE_PREF_STRING, false);
-        if (config.autoBitrate) {
-            config.bitrate = AdaptiveBitrate.effective(prefs, config.chosenBitrate);
-        }
 
         config.meteredBitrate = prefs.getInt((METERED_BITRATE_PREF_STRING), 0);
         if (config.meteredBitrate == 0) {

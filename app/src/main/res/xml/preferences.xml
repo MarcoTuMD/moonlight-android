@@ -55,6 +55,15 @@
             android:title="@string/title_auto_bitrate"
             app:iconSpaceReserved="false" />
         <ListPreference
+            android:defaultValue="2"
+            android:dependency="checkbox_auto_bitrate"
+            android:entries="@array/auto_bitrate_streams_values"
+            android:entryValues="@array/auto_bitrate_streams_values"
+            android:key="list_auto_bitrate_streams"
+            android:summary="@string/summary_auto_bitrate_streams"
+            android:title="@string/title_auto_bitrate_streams"
+            app:iconSpaceReserved="false" />
+        <ListPreference
             android:defaultValue="auto"
             android:entries="@array/video_format_names"
             android:entryValues="@array/video_format_values"
