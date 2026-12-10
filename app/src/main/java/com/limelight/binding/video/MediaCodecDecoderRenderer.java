@@ -142,6 +142,8 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
     private PerfOverlayListener perfListener;
 
     private static final int CR_MAX_TRIES = 10;
+    // Healthy output frames after a recovery before the attempt counter starts over
+    private static final int CR_STABLE_FRAMES_TO_RESET = 60;
     private static final int CR_RECOVERY_TYPE_NONE = 0;
     private static final int CR_RECOVERY_TYPE_FLUSH = 1;
     private static final int CR_RECOVERY_TYPE_RESTART = 2;
@@ -157,6 +159,7 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
     private static final int CR_FLAG_ALL = CR_FLAG_INPUT_THREAD | CR_FLAG_RENDER_THREAD | CR_FLAG_CHOREOGRAPHER;
     private int codecRecoveryThreadQuiescedFlags = 0;
     private int codecRecoveryAttempts = 0;
+    private int framesOutSinceRecovery = 0;
 
     private MediaFormat inputFormat;
     private MediaFormat outputFormat;
@@ -852,6 +855,7 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
                 // We don't count flushes as codec recovery attempts
                 if (codecRecoveryType.get() != CR_RECOVERY_TYPE_NONE) {
                     codecRecoveryAttempts++;
+                    framesOutSinceRecovery = 0;
                     LimeLog.info("Codec recovery attempt: "+codecRecoveryAttempts);
                 }
 
@@ -1273,6 +1277,20 @@ public class MediaCodecDecoderRenderer extends VideoDecoderRenderer implements C
                             int lastIndex = outIndex;
 
                             numFramesOut++;
+
+                            // A decoder that recovered cleanly shouldn't keep using up tries,
+                            // or isolated errors would end a healthy session after CR_MAX_TRIES.
+                            if (codecRecoveryAttempts > 0 && ++framesOutSinceRecovery >= CR_STABLE_FRAMES_TO_RESET) {
+                                synchronized (codecRecoveryMonitor) {
+                                    if (codecRecoveryType.get() == CR_RECOVERY_TYPE_NONE && codecRecoveryAttempts > 0) {
+                                        LimeLog.info("Codec recovery stabilized after " + framesOutSinceRecovery + " frames; resetting recovery attempt counter");
+                                        codecRecoveryAttempts = 0;
+                                        framesOutSinceRecovery = 0;
+                                        initialException = null;
+                                        initialExceptionTimestamp = 0;
+                                    }
+                                }
+                            }
 
                             // aggiorna inter-arrival
                             if (lastDecoderPtsUs != 0L) {
