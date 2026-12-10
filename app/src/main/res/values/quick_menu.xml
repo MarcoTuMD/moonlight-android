@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Quick menu panel: the settings palette, a little translucent so the stream stays visible -->
+    <color name="quick_menu_surface">#F2141218</color>
+    <color name="quick_menu_danger">#F2B8B5</color>
+    <color name="quick_menu_danger_container">#601410</color>
+    <color name="quick_menu_divider">#33938F99</color>
+
+    <style name="QuickMenuSideAnimation">
+        <item name="android:windowEnterAnimation">@anim/quick_menu_side_in</item>
+        <item name="android:windowExitAnimation">@anim/quick_menu_side_out</item>
+    </style>
+
+    <style name="QuickMenuBottomAnimation">
+        <item name="android:windowEnterAnimation">@anim/quick_menu_bottom_in</item>
+        <item name="android:windowExitAnimation">@anim/quick_menu_bottom_out</item>
+    </style>
+
+    <style name="QuickMenuDangerButton">
+        <item name="android:layout_width">0dp</item>
+        <item name="android:layout_height">48dp</item>
+        <item name="android:layout_weight">1</item>
+        <item name="android:background">@drawable/quick_menu_danger_state</item>
+        <item name="android:clickable">true</item>
+        <item name="android:focusable">true</item>
+        <item name="android:drawablePadding">8dp</item>
+        <item name="android:drawableTint">@color/quick_menu_danger</item>
+        <item name="android:ellipsize">end</item>
+        <item name="android:gravity">center</item>
+        <item name="android:maxLines">1</item>
+        <item name="android:paddingHorizontal">14dp</item>
+        <item name="android:textColor">@color/quick_menu_danger</item>
+        <item name="android:textSize">14sp</item>
+    </style>
+</resources>

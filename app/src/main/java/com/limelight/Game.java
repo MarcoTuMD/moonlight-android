@@ -214,6 +214,10 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
     private boolean grabbedInput = true;
     private boolean cursorVisible = false;
     private boolean isPanZoomMode = false;
+    // What the stream was started with, shown in the quick menu
+    private int streamBitrateKbps;
+    private int streamFrameRate;
+    private boolean streamAdaptive;
     private boolean synthClickPending = false;
     private boolean pointerSwiping = false;
     private boolean waitingForAllModifiersUp = false;
@@ -857,6 +861,9 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
                 .setColorRange(decoderRenderer.getPreferredColorRange())
                 .setPersistGamepadsAfterDisconnect(!prefConfig.multiController)
                 .build();
+        streamBitrateKbps = isMetered ? prefConfig.meteredBitrate : prefConfig.bitrate;
+        streamFrameRate = Math.round(chosenFrameRate);
+        streamAdaptive = prefConfig.autoBitrate && !isMetered;
 
         // Initialize the connection
         conn = new NvConnection(getApplicationContext(),
@@ -4528,6 +4535,57 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
 
     private void updateFloatingButtonVisibility(boolean show) {
         floatingMenuButton.setVisibility(show ? View.VISIBLE : View.GONE);
+    }
+
+    // State shown by the quick menu
+
+    public String getStreamTitle() {
+        return appName != null ? appName : pcName;
+    }
+
+    public String getStreamSubtitle() {
+        return appName != null ? pcName : null;
+    }
+
+    /** Resolution, frame rate and bitrate of this stream, e.g. "1920×1080 · 60 fps · 20 Mbps". */
+    public String getStreamSummary() {
+        if (displayWidth <= 0 || displayHeight <= 0 || streamBitrateKbps <= 0) {
+            return null;
+        }
+        String summary = getString(R.string.quick_menu_stream_summary, displayWidth, displayHeight,
+                streamFrameRate, AdaptiveBitrate.formatMbps(streamBitrateKbps));
+        if (streamAdaptive) {
+            summary += " · " + getString(R.string.quick_menu_adaptive);
+        }
+        return summary;
+    }
+
+    public boolean isHudVisible() {
+        return prefConfig.enablePerfOverlay;
+    }
+
+    public boolean isFloatingButtonVisible() {
+        return floatingMenuButton != null && floatingMenuButton.getVisibility() == View.VISIBLE;
+    }
+
+    public boolean isSpecialKeysVisible() {
+        return keyBoardController != null && keyBoardController.shown;
+    }
+
+    public boolean isOnScreenControllerVisible() {
+        return virtualController != null && prefConfig.onscreenController;
+    }
+
+    /** Null on an external display, where the keyboard belongs to the control activity. */
+    public Boolean isFullKeyboardVisible() {
+        if (isOnExternalDisplay()) {
+            return null;
+        }
+        return keyBoardLayoutController != null && keyBoardLayoutController.isKeyboardVisible();
+    }
+
+    public boolean isTouchSensitivityEnabled() {
+        return prefConfig.enableTouchSensitivity;
     }
 
     public void toggleFloatingButtonVisibility() {
