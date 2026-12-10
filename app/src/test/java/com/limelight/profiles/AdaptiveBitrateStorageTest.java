@@ -1,6 +1,8 @@
 package com.limelight.profiles;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
 
 import android.content.Context;
 import android.content.SharedPreferences;
@@ -182,5 +184,100 @@ public class AdaptiveBitrateStorageTest {
 
         base.edit().putInt("seekbar_bitrate_kbps", 80000).apply();
         assertEquals(92000, AdaptiveBitrate.record(context, 80000, 60000, 10000, 0, 60));
+    }
+
+    private void streamsOfOne(int kbps) {
+        base.edit().putInt("seekbar_bitrate_kbps", kbps).putBoolean("checkbox_auto_bitrate", true)
+                .putString("list_auto_bitrate_streams", "1").apply();
+    }
+
+    private void clean() {
+        AdaptiveBitrate.record(context, bitrate(), 60000, 10000, 0, 60);
+    }
+
+    private void lossy() {
+        AdaptiveBitrate.record(context, bitrate(), 60000, 10000, 500, 60);
+    }
+
+    private String describe() {
+        return AdaptiveBitrate.describe(context, bitrate());
+    }
+
+    @Test
+    public void status_showsTheChosenAndTheAdaptedBitrate() {
+        streamsOfOne(40000);
+        AdaptiveBitrate.Status s = AdaptiveBitrate.status(context, 40000);
+        assertEquals(40000, s.kbps);
+        assertFalse(s.canReset());
+        assertEquals("Next stream: 40 Mbps, the bitrate you chose", describe());
+
+        clean();
+        s = AdaptiveBitrate.status(context, 40000);
+        assertEquals(46000, s.kbps);
+        assertEquals(40000, s.chosenKbps);
+        assertTrue(s.canReset());
+        assertEquals("Next stream: 46 Mbps (you chose 40 Mbps)", describe());
+    }
+
+    @Test
+    public void status_countsTheCleanStreamsBeforeTheNextTry() {
+        streamsOfOne(80000);
+        clean();
+        clean();
+        lossy();
+        assertEquals(92000, bitrate());
+        assertEquals(2, AdaptiveBitrate.status(context, 0).streamsToRetry);
+        assertTrue(describe(), describe().contains("Limit: 105 Mbps, which lost frames. Clean streams before trying it again: 2"));
+
+        clean();
+        assertEquals(1, AdaptiveBitrate.status(context, 0).streamsToRetry);
+        clean();
+        assertEquals(105000, bitrate());
+        assertTrue(AdaptiveBitrate.status(context, 0).tryingCeiling);
+        assertTrue(describe(), describe().contains("Trying 105 Mbps again, which lost frames before"));
+    }
+
+    @Test
+    public void status_showsALimitFromADecoderCrash() {
+        streamsOfOne(80000);
+        AdaptiveBitrate.recordDecoderCrash(context, 80000);
+        assertTrue(describe(), describe().contains("Limit: 80 Mbps, where the video decoder crashed"));
+    }
+
+    @Test
+    public void status_showsALossyStreakOnItsWayDown() {
+        base.edit().putInt("seekbar_bitrate_kbps", 40000).putBoolean("checkbox_auto_bitrate", true).apply();
+        lossy();
+        AdaptiveBitrate.Status s = AdaptiveBitrate.status(context, 0);
+        assertEquals(1, s.lossyStreak);
+        assertEquals(2, s.streamsToChange);
+        assertEquals(32000, s.lowerKbps);
+        assertTrue(describe(), describe().contains("Streams in a row with loss: 1 of the 2 that lower the bitrate"));
+    }
+
+    @Test
+    public void reset_goesBackToTheChosenBitrateAndForgetsTheLimits() {
+        streamsOfOne(80000);
+        clean();
+        clean();
+        lossy();
+        AdaptiveBitrate.recordDecoderCrash(context, 92000);
+        assertEquals(80000, bitrate());
+
+        assertEquals(80000, AdaptiveBitrate.reset(context, 0));
+        assertEquals(80000, bitrate());
+        assertFalse(AdaptiveBitrate.status(context, 0).canReset());
+        // Nothing holds it below 105 any more
+        clean();
+        clean();
+        assertEquals(105000, bitrate());
+    }
+
+    @Test
+    public void lossyAndMbps_helpers() {
+        assertTrue(AdaptiveBitrate.isLossy(10000, 300));
+        assertFalse(AdaptiveBitrate.isLossy(10000, 100));
+        assertFalse(AdaptiveBitrate.isLossy(0, 0));
+        assertEquals("92", AdaptiveBitrate.formatMbps(92000));
     }
 }

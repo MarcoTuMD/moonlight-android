@@ -195,6 +195,8 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
     private int adaptiveStartLoaded;
     private long adaptiveStartBytes;
     private final Runnable adaptiveMeasureStart = this::startAdaptiveMeasurement;
+    // The stream-too-short notice shows once per run of the app: it rarely says anything new
+    private static boolean adaptiveTooShortShown;
     private boolean displayedFailureDialog = false;
     private boolean connecting = false;
     public boolean connected = false;
@@ -1941,8 +1943,11 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
             // Say so, or a stream that changed nothing looks like the adaptation did not run
             LimeLog.info("Adaptive bitrate: stream too short to count (" + total + " frames in " +
                     durationMs / 1000 + " s measured)");
-            Toast.makeText(getApplicationContext(), getString(R.string.adaptive_bitrate_too_short,
-                    AdaptiveBitrate.minStreamMs() / 1000), Toast.LENGTH_LONG).show();
+            if (!adaptiveTooShortShown) {
+                adaptiveTooShortShown = true;
+                Toast.makeText(getApplicationContext(), getString(R.string.adaptive_bitrate_too_short,
+                        AdaptiveBitrate.minStreamMs() / 1000), Toast.LENGTH_LONG).show();
+            }
             return;
         }
         int loaded = decoderRenderer.getLoadedSeconds() - adaptiveStartLoaded;
@@ -1952,6 +1957,16 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
                 " s (average " + averageKbps + " kbps, " + loaded + " s near the bitrate) at " +
                 prefConfig.bitrate + " kbps, next " + (newKbps > 0 ? newKbps : prefConfig.bitrate) + " kbps");
         if (newKbps == 0) {
+            if (AdaptiveBitrate.isLossy(total, lost)) {
+                // Say it is on its way down, or the loss seems to go unnoticed
+                AdaptiveBitrate.Status status = AdaptiveBitrate.status(this, prefConfig.bitrate);
+                if (status.lossyStreak > 0) {
+                    Toast.makeText(getApplicationContext(), getString(R.string.adaptive_bitrate_lossy_streak,
+                            String.format(Locale.getDefault(), "%.1f", lost * 100.0 / total),
+                            status.lossyStreak, status.streamsToChange,
+                            AdaptiveBitrate.formatMbps(status.lowerKbps)), Toast.LENGTH_LONG).show();
+                }
+            }
             return;
         }
 
