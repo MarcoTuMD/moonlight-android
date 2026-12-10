@@ -222,6 +222,9 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
     private boolean quitOnStop = false;
     private long streamStartedAtMs = 0;
     private final Handler reconnectHandler = new Handler(Looper.getMainLooper());
+    private final Handler uiLayerKeepAliveHandler = new Handler(Looper.getMainLooper());
+    private View uiLayerKeepAliveView;
+    private boolean uiLayerKeepAliveToggle;
     private Runnable pendingReconnect;
     private Intent reconnectIntent;
     private boolean isHidingOverlays;
@@ -659,6 +662,18 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
                 params.gravity = Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL;
                 performanceOverlayView.setLayoutParams(params);
             }
+        }
+
+        if (needsUiLayerKeepAlive()) {
+            // On MediaTek TVs (reported on TCL Google TVs), when nothing above the SurfaceView
+            // is drawn or changes, the vendor hardware composer builds up a backlog over the
+            // session. The picture then freezes when the volume bar or a toast appears, and the
+            // screen stays black for minutes after the stream ends. A 1px view above the video
+            // that is redrawn each second avoids it, the way the performance overlay does.
+            // See moonlight-stream/moonlight-android#1627 and #1638.
+            uiLayerKeepAliveView = findViewById(R.id.uiLayerKeepAlive);
+            uiLayerKeepAliveView.setVisibility(View.VISIBLE);
+            uiLayerKeepAliveHandler.post(uiLayerKeepAliveRunnable);
         }
 
         decoderRenderer = new MediaCodecDecoderRenderer(
@@ -1693,10 +1708,27 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
         hideSystemUi(50);
     }
 
+    private final Runnable uiLayerKeepAliveRunnable = new Runnable() {
+        @Override
+        public void run() {
+            // Alternate between two colors that look the same on screen
+            uiLayerKeepAliveToggle = !uiLayerKeepAliveToggle;
+            uiLayerKeepAliveView.setBackgroundColor(uiLayerKeepAliveToggle ? 0xFF000000 : 0xFF010101);
+            uiLayerKeepAliveHandler.postDelayed(this, 1000);
+        }
+    };
+
+    private boolean needsUiLayerKeepAlive() {
+        return Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+                "Mediatek".equalsIgnoreCase(Build.SOC_MANUFACTURER) &&
+                getPackageManager().hasSystemFeature(PackageManager.FEATURE_LEANBACK);
+    }
+
     @Override
     protected void onDestroy() {
         super.onDestroy();
 
+        uiLayerKeepAliveHandler.removeCallbacks(uiLayerKeepAliveRunnable);
         instance = null;
         timerHandler.removeCallbacksAndMessages(null);
         cancelPendingReconnect();
@@ -2046,8 +2078,31 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
         return handleKeyDown(event) || super.onKeyDown(keyCode, event);
     }
 
+    // TV remotes controlled through HDMI-CEC send DPAD_CENTER from SOURCE_HDMI for OK,
+    // which the host does not treat as a select action. Send it as Enter instead.
+    private static KeyEvent remapCecSelectToEnter(KeyEvent event) {
+        if (event.getSource() == InputDevice.SOURCE_HDMI &&
+                event.getKeyCode() == KeyEvent.KEYCODE_DPAD_CENTER) {
+            return new KeyEvent(
+                    event.getDownTime(),
+                    event.getEventTime(),
+                    event.getAction(),
+                    KeyEvent.KEYCODE_ENTER,
+                    event.getRepeatCount(),
+                    event.getMetaState(),
+                    event.getDeviceId(),
+                    event.getScanCode(),
+                    event.getFlags(),
+                    event.getSource());
+        }
+
+        return event;
+    }
+
     @Override
     public boolean handleKeyDown(KeyEvent event) {
+        event = remapCecSelectToEnter(event);
+
         // Pass-through virtual navigation keys
         if ((event.getFlags() & KeyEvent.FLAG_VIRTUAL_HARD_KEY) != 0) {
             return false;
@@ -2139,6 +2194,8 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
 
     @Override
     public boolean handleKeyUp(KeyEvent event) {
+        event = remapCecSelectToEnter(event);
+
         // Pass-through virtual navigation keys
         if ((event.getFlags() & KeyEvent.FLAG_VIRTUAL_HARD_KEY) != 0) {
             return false;
