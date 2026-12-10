@@ -127,6 +127,99 @@ public class NvConnection {
         }
     }
 
+    // Returns true if the most specific route in these link properties that matches the address
+    // sends traffic into that network. On Android 13+, routes excluded from a VPN (for example
+    // by Tailscale's "Allow LAN access") show up as throw routes, which don't.
+    private static boolean isRoutedThrough(LinkProperties linkProperties, InetAddress address) {
+        RouteInfo bestRoute = null;
+        for (RouteInfo route : linkProperties.getRoutes()) {
+            if (route.matches(address) &&
+                    (bestRoute == null || route.getDestination().getPrefixLength() > bestRoute.getDestination().getPrefixLength())) {
+                bestRoute = route;
+            }
+        }
+
+        if (bestRoute == null) {
+            return false;
+        }
+
+        return Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU || bestRoute.getType() == RouteInfo.RTN_UNICAST;
+    }
+
+    private static boolean isOnLink(LinkProperties linkProperties, InetAddress address) {
+        for (RouteInfo route : linkProperties.getRoutes()) {
+            // Skip non-unicast routes (which are all we get prior to Android 13)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && route.getType() != RouteInfo.RTN_UNICAST) {
+                continue;
+            }
+
+            // Find the first route that matches this address
+            if (route.matches(address)) {
+                // If there's no gateway, this is an on-link destination
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                    // We want to use hasGateway() because getGateway() doesn't adhere
+                    // to documented behavior of returning null for on-link addresses.
+                    if (!route.hasGateway()) {
+                        return true;
+                    }
+                }
+                else {
+                    // getGateway() is documented to return null for on-link destinations,
+                    // but it actually returns the unspecified address (0.0.0.0 or ::).
+                    InetAddress gateway = route.getGateway();
+                    if (gateway == null || gateway.isAnyLocalAddress()) {
+                        return true;
+                    }
+                }
+
+                // We _should_ stop after the first matching route, but for some reason
+                // Android doesn't always report IPv6 routes in descending order of
+                // specificity and metric. To handle that case, we enumerate all matching
+                // routes, assuming that an on-link route will always be preferred.
+            }
+        }
+
+        return false;
+    }
+
+    private static boolean isVpn(NetworkCapabilities netCaps) {
+        return netCaps.hasTransport(NetworkCapabilities.TRANSPORT_VPN) ||
+                !netCaps.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_VPN);
+    }
+
+    // A split-tunnel VPN like Tailscale only carries traffic for its own routes. When the host
+    // isn't one of them, the stream goes out over the regular network, so judge it by that one.
+    private int detectConnectionTypeBehindVpn(ConnectivityManager connMgr, Network vpnNetwork) {
+        InetAddress serverAddress;
+        try {
+            serverAddress = resolveServerAddress();
+        } catch (IOException e) {
+            e.printStackTrace();
+            return StreamConfiguration.STREAM_CFG_REMOTE;
+        }
+
+        LinkProperties vpnLinkProperties = connMgr.getLinkProperties(vpnNetwork);
+        if (vpnLinkProperties == null || isRoutedThrough(vpnLinkProperties, serverAddress)) {
+            // Traffic to the host goes through the VPN tunnel
+            return StreamConfiguration.STREAM_CFG_REMOTE;
+        }
+
+        for (Network network : connMgr.getAllNetworks()) {
+            NetworkCapabilities netCaps = connMgr.getNetworkCapabilities(network);
+            if (netCaps == null || isVpn(netCaps) || netCaps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR)) {
+                continue;
+            }
+
+            LinkProperties linkProperties = connMgr.getLinkProperties(network);
+            if (linkProperties != null && isOnLink(linkProperties, serverAddress)) {
+                LimeLog.info("Host is on-link outside the VPN, streaming as local");
+                return StreamConfiguration.STREAM_CFG_LOCAL;
+            }
+        }
+
+        return StreamConfiguration.STREAM_CFG_REMOTE;
+    }
+
     private int detectServerConnectionType() {
         ConnectivityManager connMgr = (ConnectivityManager) appContext.getSystemService(Context.CONNECTIVITY_SERVICE);
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
@@ -134,10 +227,8 @@ public class NvConnection {
             if (activeNetwork != null) {
                 NetworkCapabilities netCaps = connMgr.getNetworkCapabilities(activeNetwork);
                 if (netCaps != null) {
-                    if (netCaps.hasTransport(NetworkCapabilities.TRANSPORT_VPN) ||
-                            !netCaps.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_VPN)) {
-                        // VPNs are treated as remote connections
-                        return StreamConfiguration.STREAM_CFG_REMOTE;
+                    if (isVpn(netCaps)) {
+                        return detectConnectionTypeBehindVpn(connMgr, activeNetwork);
                     }
                     else if (netCaps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR)) {
                         // Cellular is always treated as remote to avoid any possible
@@ -167,36 +258,8 @@ public class NvConnection {
                         }
                     }
 
-                    for (RouteInfo route : linkProperties.getRoutes()) {
-                        // Skip non-unicast routes (which are all we get prior to Android 13)
-                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && route.getType() != RouteInfo.RTN_UNICAST) {
-                            continue;
-                        }
-
-                        // Find the first route that matches this address
-                        if (route.matches(serverAddress)) {
-                            // If there's no gateway, this is an on-link destination
-                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                                // We want to use hasGateway() because getGateway() doesn't adhere
-                                // to documented behavior of returning null for on-link addresses.
-                                if (!route.hasGateway()) {
-                                    return StreamConfiguration.STREAM_CFG_LOCAL;
-                                }
-                            }
-                            else {
-                                // getGateway() is documented to return null for on-link destinations,
-                                // but it actually returns the unspecified address (0.0.0.0 or ::).
-                                InetAddress gateway = route.getGateway();
-                                if (gateway == null || gateway.isAnyLocalAddress()) {
-                                    return StreamConfiguration.STREAM_CFG_LOCAL;
-                                }
-                            }
-
-                            // We _should_ stop after the first matching route, but for some reason
-                            // Android doesn't always report IPv6 routes in descending order of
-                            // specificity and metric. To handle that case, we enumerate all matching
-                            // routes, assuming that an on-link route will always be preferred.
-                        }
+                    if (isOnLink(linkProperties, serverAddress)) {
+                        return StreamConfiguration.STREAM_CFG_LOCAL;
                     }
                 }
             }

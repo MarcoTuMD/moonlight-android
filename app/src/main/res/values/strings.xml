@@ -81,6 +81,11 @@
 
     <!-- Errors -->
     <string name="error_pc_offline">Computer is offline</string>
+    <string name="tailscale_off_title">Tailscale is not connected</string>
+    <string name="tailscale_off_msg">This computer is reached through Tailscale, which is off on this device. Turn on Tailscale and try again.</string>
+    <string name="tailscale_not_installed_msg">This computer is reached through Tailscale, which is not running on this device.</string>
+    <string name="tailscale_open">Open Tailscale</string>
+    <string name="tailscale_more_options">More options</string>
     <string name="error_manager_not_running">The ComputerManager service is not running. Please wait a few seconds or restart the app.</string>
     <string name="error_unknown_host">Failed to resolve host</string>
     <string name="error_404">The host returned an HTTP 404 error. Make sure the host software (Apollo, Sunshine or GeForce Experience) is running and up to date. Remote desktop software can also cause this error. Try restarting the PC or reinstalling the host software.</string>

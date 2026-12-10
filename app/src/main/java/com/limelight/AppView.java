@@ -5,7 +5,6 @@ import java.io.StringReader;
 import java.util.HashSet;
 import java.util.List;
 
-import com.google.android.material.floatingactionbutton.ExtendedFloatingActionButton;
 import com.limelight.computers.ComputerManagerListener;
 import com.limelight.computers.ComputerManagerService;
 import com.limelight.grid.AppGridAdapter;
@@ -398,19 +397,14 @@ public class AppView extends AppCompatActivity implements AdapterFragmentCallbac
         inForeground = true;
         startComputerUpdates();
 
-        ExtendedFloatingActionButton profilesButton = findViewById(R.id.profilesButton);
-        // User report Samsung and Xiaomi devices have this problem
-        // Why just these two brands have the most problems?
+        TextView profilesButton = findViewById(R.id.profilesButton);
         if (profilesButton == null) {
             return;
         }
+        // Show the active profile, or what the button does when none is active
         String activeProfileName = ProfilesManager.getInstance().getActiveName();
-        if (activeProfileName.isEmpty()) {
-            profilesButton.shrink();
-        } else {
-            profilesButton.setText(activeProfileName);
-            profilesButton.extend();
-        }
+        profilesButton.setText(activeProfileName.isEmpty()
+                ? getString(R.string.profile_manager_choose_profile) : activeProfileName);
     }
 
     @Override

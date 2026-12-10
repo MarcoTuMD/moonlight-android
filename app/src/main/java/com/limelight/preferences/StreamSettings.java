@@ -137,6 +137,16 @@ public class StreamSettings extends AppCompatActivity {
             selectGroup(availableGroups.get(0));
         }
 
+        // D-pad left from a setting returns to the category it belongs to
+        View settingsPane = findViewById(R.id.stream_settings);
+        if (settingsPane instanceof VerticalFocusTrapLayout) {
+            ((VerticalFocusTrapLayout) settingsPane).setLeftExitTarget(() -> {
+                int position = availableGroups.indexOf(selectedGroup);
+                RecyclerView.LayoutManager layoutManager = categoryList.getLayoutManager();
+                return position >= 0 && layoutManager != null ? layoutManager.findViewByPosition(position) : null;
+            });
+        }
+
         if (twoPane) {
             // Start D-pad navigation on the selected category
             final int focusIndex = Math.max(0, availableGroups.indexOf(selectedGroup));
@@ -266,15 +276,20 @@ public class StreamSettings extends AppCompatActivity {
         }
     }
 
-    void reloadSettings() {
+    /** The fragment holding the settings; the profile editor supplies one backed by the profile. */
+    protected SettingsFragment createSettingsFragment() {
+        return new SettingsFragment(PreferenceConfiguration.readPreferences(
+                this,
+                PreferenceManager.getDefaultSharedPreferences(this)
+        ));
+    }
+
+    protected void reloadSettings() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
             Display.Mode mode = getActiveDisplay(StreamSettings.this, previousPrefs).getMode();
             previousDisplayPixelCount = mode.getPhysicalWidth() * mode.getPhysicalHeight();
         }
-        prefsFragment = new SettingsFragment(PreferenceConfiguration.readPreferences(
-                this,
-                PreferenceManager.getDefaultSharedPreferences(this)
-        ));
+        prefsFragment = createSettingsFragment();
         getSupportFragmentManager().beginTransaction().replace(
                 R.id.stream_settings, prefsFragment
         ).commitAllowingStateLoss();

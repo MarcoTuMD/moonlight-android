@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Actions above the categories, shown when editing a profile -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/settings_actions"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="horizontal"
+    android:paddingStart="16dp"
+    android:paddingEnd="16dp"
+    android:paddingBottom="12dp"
+    android:visibility="gone">
+
+    <TextView
+        android:id="@+id/settings_action_save"
+        style="@style/AppTopBarPillButton"
+        android:layout_marginStart="0dp"
+        android:drawableStart="@drawable/ic_check"
+        android:text="@string/save" />
+
+    <TextView
+        android:id="@+id/settings_action_rename"
+        style="@style/AppTopBarPillButton"
+        android:drawableStart="@drawable/ic_edit"
+        android:text="@string/rename" />
+</LinearLayout>

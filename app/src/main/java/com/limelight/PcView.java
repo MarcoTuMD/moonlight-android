@@ -4,7 +4,6 @@ import java.io.FileNotFoundException;
 import java.io.IOException;
 import java.net.UnknownHostException;
 
-import com.google.android.material.floatingactionbutton.ExtendedFloatingActionButton;
 import com.limelight.binding.PlatformBinding;
 import com.limelight.binding.crypto.AndroidCryptoProvider;
 import com.limelight.computers.ComputerManagerListener;
@@ -26,6 +25,7 @@ import com.limelight.ui.AdapterFragment;
 import com.limelight.ui.AdapterFragmentCallbacks;
 import com.limelight.utils.Dialog;
 import com.limelight.utils.HelpLauncher;
+import com.limelight.utils.NetHelper;
 import com.limelight.utils.ServerHelper;
 import com.limelight.utils.ShortcutHelper;
 import com.limelight.utils.UiHelper;
@@ -35,6 +35,7 @@ import android.app.AlertDialog;
 import android.app.Service;
 import android.content.ComponentName;
 import android.content.Context;
+import android.content.ActivityNotFoundException;
 import android.content.Intent;
 import android.content.ServiceConnection;
 import android.content.res.Configuration;
@@ -59,6 +60,7 @@ import android.widget.EditText;
 import android.widget.ImageButton;
 import android.widget.LinearLayout;
 import android.widget.RelativeLayout;
+import android.widget.TextView;
 import android.widget.Toast;
 import android.widget.AdapterView.AdapterContextMenuInfo;
 
@@ -161,7 +163,7 @@ public class PcView extends AppCompatActivity implements AdapterFragmentCallback
         ImageButton settingsButton = findViewById(R.id.settingsButton);
         ImageButton addComputerButton = findViewById(R.id.manuallyAddPc);
         ImageButton helpButton = findViewById(R.id.helpButton);
-        ExtendedFloatingActionButton profilesButton = findViewById(R.id.profilesButton);
+        TextView profilesButton = findViewById(R.id.profilesButton);
 
         settingsButton.setOnClickListener(new OnClickListener() {
             @Override
@@ -349,19 +351,14 @@ public class PcView extends AppCompatActivity implements AdapterFragmentCallback
     }
 
     private void refreshProfileButton() {
-        ExtendedFloatingActionButton profilesButton = findViewById(R.id.profilesButton);
-        // User report Samsung and Xiaomi devices have this problem
-        // Why just these two brands have the most problems?
+        TextView profilesButton = findViewById(R.id.profilesButton);
         if (profilesButton == null) {
             return;
         }
+        // Show the active profile, or what the button does when none is active
         String activeProfileName = ProfilesManager.getInstance().getActiveName();
-        if (activeProfileName.isEmpty()) {
-            profilesButton.shrink();
-        } else {
-            profilesButton.setText(activeProfileName);
-            profilesButton.extend();
-        }
+        profilesButton.setText(activeProfileName.isEmpty()
+                ? getString(R.string.profile_manager_choose_profile) : activeProfileName);
     }
 
     @Override
@@ -630,6 +627,44 @@ public class PcView extends AppCompatActivity implements AdapterFragmentCallback
             doPair(computer, pin, passphrase);
             dialog.dismiss(); // Manually dismiss the dialog if the input is valid
         });
+    }
+
+    private static boolean usesTailscaleAddress(ComputerDetails details) {
+        ComputerDetails.AddressTuple[] addresses = {
+                details.manualAddress, details.remoteAddress, details.localAddress,
+                details.ipv6Address, details.activeAddress
+        };
+        for (ComputerDetails.AddressTuple address : addresses) {
+            if (address != null && NetHelper.isTailscaleAddress(address.address)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    // An offline PC that is reached through Tailscale is often just Tailscale being off on this
+    // device, so say that and offer to open it before falling back to the usual menu.
+    private boolean showTailscaleOffDialogIfNeeded(ComputerDetails details, final View anchor) {
+        if (!usesTailscaleAddress(details) || NetHelper.isTailscaleConnected(this)) {
+            return false;
+        }
+
+        final Intent tailscaleIntent = NetHelper.getTailscaleLaunchIntent(this);
+        AlertDialog.Builder builder = new AlertDialog.Builder(this)
+                .setTitle(R.string.tailscale_off_title)
+                .setMessage(tailscaleIntent != null ? R.string.tailscale_off_msg : R.string.tailscale_not_installed_msg)
+                .setNegativeButton(R.string.tailscale_more_options, (dialog, which) -> openContextMenu(anchor));
+        if (tailscaleIntent != null) {
+            builder.setPositiveButton(R.string.tailscale_open, (dialog, which) -> {
+                try {
+                    startActivity(tailscaleIntent);
+                } catch (ActivityNotFoundException e) {
+                    Toast.makeText(PcView.this, R.string.tailscale_not_installed_msg, Toast.LENGTH_LONG).show();
+                }
+            });
+        }
+        builder.show();
+        return true;
     }
 
     private void doWakeOnLan(final ComputerDetails computer) {
@@ -923,7 +958,10 @@ public class PcView extends AppCompatActivity implements AdapterFragmentCallback
             public void onItemClick(AdapterView<?> arg0, View arg1, int pos,
                                     long id) {
                 ComputerObject computer = (ComputerObject) pcGridAdapter.getItem(pos);
-                if (computer.details.state == ComputerDetails.State.UNKNOWN ||
+                if (computer.details.state == ComputerDetails.State.OFFLINE &&
+                        showTailscaleOffDialogIfNeeded(computer.details, arg1)) {
+                    // The dialog offers to open Tailscale or the usual menu
+                } else if (computer.details.state == ComputerDetails.State.UNKNOWN ||
                     computer.details.state == ComputerDetails.State.OFFLINE) {
                     // Open the context menu if a PC is offline or refreshing
                     openContextMenu(arg1);
