@@ -28,13 +28,11 @@
     <string name="searching_pc">Procurando PCs na sua rede local…
 
 Confira se o Apollo está rodando no PC.</string>
-    <string name="nettest_text_success">Sua rede não parece estar bloqueando o Artemis. Se você ainda tiver problemas para se conectar, verifique as configurações de firewall do seu PC.
-\n
-\nSe você estiver tentando transmitir pela Internet, instale o Moonlight Internet Hosting Tool em seu PC e execute o Internet Streaming Tester para verificar a conexão com a Internet do seu PC.</string>
+    <string name="nettest_text_success">Sua rede não parece estar bloqueando o Artemis. Se ainda tiver problemas para conectar, verifique o firewall do seu PC.\n\nPara jogar pela Internet, libere as portas do host no roteador ou conecte os dois aparelhos à mesma VPN, como Tailscale ou ZeroTier.</string>
     <string name="check_ports_msg">Verifique o firewall e permita a(s) seguinte(s) para porta(s):</string>
     <string name="wol_no_mac">Não foi possível acordar o PC porque não tem um endereço MAC armazenado</string>
     <string name="wol_waking_msg">Pode levar alguns segundos para o seu PC acordar. Se isso não acontecer, verifique se ele está configurado corretamente para Wake-On-LAN.</string>
-    <string name="error_404">GFE retornou um erro HTTP 404. Verifique se o seu PC está executando uma GPU compatível. O uso do software de área de trabalho remota também pode causar esse erro. Tente reiniciar sua máquina ou reinstalar o GFE.</string>
+    <string name="error_404">O host retornou um erro HTTP 404. Verifique se o software do host (Apollo, Sunshine ou GeForce Experience) está aberto e atualizado. Programas de área de trabalho remota também podem causar esse erro. Tente reiniciar o PC ou reinstalar o software do host.</string>
     <string name="message_decoding_error">Artemis crashou devido a uma incompatibilidade com o decodificador de vídeo deste dispositivo. Tente ajustar as configurações de transmissão se as falhas continuarem.</string>
     <string name="message_decoding_reset">O decodificador de vídeo do seu dispositivo continua crashando nas configurações de transmissão selecionadas. Suas configurações de transmissão foram redefinidas para o padrão.</string>
     <string name="error_usb_prohibited">O acesso USB é proibido pelo administrador do seu dispositivo. Verifique suas configurações de Knox ou MDM.</string>
@@ -156,13 +154,7 @@ Confira se o Apollo está rodando no PC.</string>
     <string name="title_resolution_list">Resolução</string>
     <string name="summary_resolution_list">Aumente para melhorar a clareza da imagem. Diminua para melhor desempenho em dispositivos de baixo custo e redes mais lentas.</string>
     <string name="title_native_res_dialog">Alerta de Resolução Nativa</string>
-    <string name="text_native_res_dialog">Os modos de resolução nativa não são oficialmente suportados pelo GeForce Experience, portanto, ele não definirá a resolução da tela do host. Você precisará configurá-lo manualmente durante o jogo.
-\n
-\nSe você optar por criar uma resolução personalizada no Painel de controle da NVIDIA para corresponder à resolução do seu dispositivo, certifique-se de ter lido e entendido o aviso da NVIDIA sobre possíveis danos ao monitor, instabilidade do PC e outros problemas potenciais.
-\n
-\nNão nos responsabilizamos por quaisquer problemas resultantes da criação de uma resolução personalizada em seu PC.
-\n
-\nPor fim, seu dispositivo ou PC host pode não suportar transmissões na resolução nativa. Se não funcionar no seu dispositivo, você está sem sorte, infelizmente.</string>
+    <string name="text_native_res_dialog">A resolução e/ou taxa de quadros nativa pode não ser suportada pelo servidor de transmissão. O Apollo pode criar uma tela virtual igual à deste aparelho automaticamente; com outros hosts, provavelmente será preciso configurar manualmente um modo de tela personalizado no PC.\n\nSe criar uma resolução personalizada no painel de controle da sua GPU, entenda os riscos, como possíveis danos ao monitor, instabilidade do PC e outros problemas.\n\nNão nos responsabilizamos por problemas causados pela criação de uma resolução personalizada no seu PC.\n\nSe o seu aparelho ou o PC não suportarem transmitir em uma resolução ou taxa de atualização específica, ela não vai funcionar.</string>
     <string name="title_fps_list">Taxa de quadros por segundo</string>
     <string name="summary_fps_list">Aumente para uma transmissão de vídeo mais suave. Diminua para melhor desempenho em dispositivos de baixo custo.</string>
     <string name="title_seekbar_bitrate">Taxa de bits</string>
@@ -201,7 +193,7 @@ Confira se o Apollo está rodando no PC.</string>
     <string name="title_checkbox_host_audio">Reproduzir áudio no PC</string>
     <string name="summary_checkbox_host_audio">Reproduz o áudio do computador e deste dispositivo</string>
     <string name="title_checkbox_enable_sops">Otimizar configurações de jogo</string>
-    <string name="summary_checkbox_enable_sops">Permitir que o GFE modifique as configurações do jogo para otimizar a transmissão</string>
+    <string name="summary_checkbox_enable_sops">Permite que o software do host altere as configurações do jogo para otimizar a transmissão (suportado pelo GeForce Experience)</string>
     <string name="title_language_list">Idioma</string>
     <string name="summary_language_list">Idioma para ser usado no Artemis</string>
     <string name="summary_checkbox_enable_pip">Permite que a transmissão seja visualizada (mas não controlada) enquanto usa outros apps</string>
@@ -497,7 +489,7 @@ Confira se o Apollo está rodando no PC.</string>
     <string name="title_trackpad_swap_axis">Trocar os eixos X e Y do trackpad</string>
     <string name="summary_trackpad_swap_axis">Em alguns aparelhos, os eixos do trackpad vêm girados. Ativar esta opção pode corrigir.</string>
     <string name="title_checkbox_force_qwerty">Forçar layout QWERTY</string>
-    <string name="summary_checkbox_force_qwerty">Força o layout de teclado QWERTY.\nNecessário no GFE.\nDesative para usar outro layout de teclado.</string>
+    <string name="summary_checkbox_force_qwerty">Força o layout de teclado QWERTY.\nNecessário em hosts com GeForce Experience.\nDesative para usar outro layout de teclado.</string>
     <string name="title_checkbox_back_as_meta">Botão Voltar como Meta</string>
     <string name="summary_back_as_meta">Envia a tecla Meta (Win) ao apertar o botão Voltar físico.</string>
     <string name="title_checkbox_right_alt_as_meta">Alt direito como Command (Mac)</string>
