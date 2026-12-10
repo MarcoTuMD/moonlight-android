@@ -3980,6 +3980,17 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
                 holder.getSurface().setFrameRate(desiredFrameRate, compatibility);
             }
         }
+
+        // Disable producer throttling on the underlying surface for reduced latency.
+        // Surface.setProducerThrottlingEnabled() is API 37; we compile against API 36.
+        if (Build.VERSION.SDK_INT >= 37) {
+            try {
+                Surface.class.getMethod("setProducerThrottlingEnabled", boolean.class)
+                        .invoke(holder.getSurface(), false);
+            } catch (ReflectiveOperationException e) {
+                LimeLog.warning("Unable to disable producer throttling: " + e);
+            }
+        }
     }
 
     @Override
