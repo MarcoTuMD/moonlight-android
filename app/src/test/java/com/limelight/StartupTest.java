@@ -51,7 +51,9 @@ public class StartupTest {
     @Test
     public void testApplicationStartup() {
         // Test ArtemisApplication creation and initialization
-        ArtemisApplication app = new ArtemisApplication();
+        // Use the application Robolectric created from the manifest: a bare
+        // "new ArtemisApplication()" has no base context, so onCreate() can't run
+        ArtemisApplication app = (ArtemisApplication) ApplicationProvider.getApplicationContext();
         app.onCreate();
 
         // Verify ProfilesManager was initialized
