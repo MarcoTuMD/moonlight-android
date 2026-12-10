@@ -1,11 +1,6 @@
 # Don't obfuscate code
 -dontobfuscate
 
-# AGP 9 only offers the default rules that let R8 optimize. Keep R8 from
-# optimizing, as the old proguard-android.txt did, so the app's code stays as
-# it was. Turning optimization on is a separate change to test on devices.
--dontoptimize
-
 # Our code
 -keep class com.limelight.binding.input.evdev.* {*;}
 
@@ -24,7 +19,8 @@
 -keep class com.limelight.profiles.ProfilesManager$ProfilesData {*;}
 -keep class com.limelight.profiles.SettingsProfile {*;}
 
-# Moonlight common
+# Moonlight common: the native streaming code finds MoonBridge and calls its
+# bridge* callbacks by name over JNI, so R8 must not remove, inline or merge them
 -keep class com.limelight.nvstream.jni.* {*;}
 
 # Okio
@@ -46,7 +42,3 @@
 # jMDNS
 -dontwarn javax.jmdns.impl.DNSCache
 -dontwarn org.slf4j.**
-
-# MPAndroidChart
--keep class com.github.mikephil.charting.** { *; }
--dontwarn com.github.mikephil.charting.**
