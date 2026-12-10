@@ -38,6 +38,7 @@ import com.limelight.nvstream.input.KeyboardPacket;
 import com.limelight.nvstream.input.MouseButtonPacket;
 import com.limelight.nvstream.jni.MoonBridge;
 import com.limelight.preferences.GlPreferences;
+import com.limelight.preferences.AdaptiveBitrate;
 import com.limelight.preferences.PreferenceConfiguration;
 import com.limelight.profiles.ProfilesManager;
 import com.limelight.ui.ExternalControllerView;
@@ -186,6 +187,7 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
 
     public NvConnection conn;
     private SpinnerDialog spinner;
+    private boolean meteredNetwork;
     private boolean displayedFailureDialog = false;
     private boolean connecting = false;
     public boolean connected = false;
@@ -813,6 +815,7 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
             chosenFrameRate *= prefConfig.framePacingWarpFactor;
         }
 
+        meteredNetwork = isMetered;
         StreamConfiguration config = new StreamConfiguration.Builder()
                 .setResolution(
                         displayWidth,
@@ -1871,6 +1874,10 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
                 }
             }
 
+            if (prefConfig.autoBitrate && !meteredNetwork) {
+                recordStreamForAdaptiveBitrate();
+            }
+
             // Clear the tombstone count if we terminated normally
             if (!reportedCrash && tombstonePrefs.getInt("CrashCount", 0) != 0) {
                 tombstonePrefs.edit()
@@ -1899,6 +1906,24 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
         }
 
         finish();
+    }
+
+    private void recordStreamForAdaptiveBitrate() {
+        int total = decoderRenderer.getTotalFrames();
+        int lost = decoderRenderer.getFramesLost();
+        int newKbps = AdaptiveBitrate.record(this, prefConfig.chosenBitrate, prefConfig.bitrate, total, lost);
+        LimeLog.info("Adaptive bitrate: " + lost + " of " + total + " frames lost at " +
+                prefConfig.bitrate + " kbps, next " + (newKbps > 0 ? newKbps : prefConfig.bitrate) + " kbps");
+        if (newKbps == 0) {
+            return;
+        }
+
+        String mbps = String.format(Locale.getDefault(), "%.1f", newKbps / 1000.0);
+        String message = newKbps < prefConfig.bitrate
+                ? getString(R.string.adaptive_bitrate_lowered,
+                        String.format(Locale.getDefault(), "%.1f", lost * 100.0 / total), mbps)
+                : getString(R.string.adaptive_bitrate_raised, mbps);
+        Toast.makeText(getApplicationContext(), message, Toast.LENGTH_LONG).show();
     }
 
     public static String formatCurrentTime(long currentTimeMillis) {

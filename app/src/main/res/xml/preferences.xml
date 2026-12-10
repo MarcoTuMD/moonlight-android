@@ -48,6 +48,12 @@
             seekbar:keyStep="1000"
             seekbar:min="500"
             seekbar:step="500" />
+        <CheckBoxPreference
+            android:defaultValue="false"
+            android:key="checkbox_auto_bitrate"
+            android:summary="@string/summary_auto_bitrate"
+            android:title="@string/title_auto_bitrate"
+            app:iconSpaceReserved="false" />
         <ListPreference
             android:defaultValue="auto"
             android:entries="@array/video_format_names"
