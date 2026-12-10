@@ -1356,6 +1356,23 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
     }
 
     public void setMetaKeyCaptureState(boolean enabled) {
+        // Android has native keyboard capture support starting in API 36.1. We compile
+        // against API 36, so look the method up at runtime.
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.BAKLAVA) {
+            try {
+                WindowManager.LayoutParams windowLayoutParams = getWindow().getAttributes();
+                WindowManager.LayoutParams.class
+                        .getMethod("setKeyboardCaptureEnabled", boolean.class)
+                        .invoke(windowLayoutParams, enabled);
+                getWindow().setAttributes(windowLayoutParams);
+                return;
+            } catch (NoSuchMethodException ignored) {
+                // Android 16.0 without the 16.1 API: try the Samsung API below
+            } catch (InvocationTargetException | IllegalAccessException e) {
+                e.printStackTrace();
+            }
+        }
+
         // This uses custom APIs present on some Samsung devices to allow capture of
         // meta key events while streaming.
         try {
@@ -1373,8 +1390,9 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
             else {
                 LimeLog.warning("SemWindowManager.getInstance() returned null");
             }
-        } catch (ClassNotFoundException | NoSuchMethodException | InvocationTargetException |
-                 IllegalAccessException e) {
+        } catch (ClassNotFoundException ignored) {
+            // Not a Samsung device
+        } catch (NoSuchMethodException | InvocationTargetException | IllegalAccessException e) {
             e.printStackTrace();
         }
     }
@@ -2065,6 +2083,18 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
         }
         if (event.isMetaPressed()) {
             modifier |= KeyboardPacket.MODIFIER_META;
+        }
+        return applyKeySpecificModifiers(event.getKeyCode(), modifier);
+    }
+
+    private byte getModifierState(int keyCode) {
+        return applyKeySpecificModifiers(keyCode, getModifierState());
+    }
+
+    private byte applyKeySpecificModifiers(int keyCode, byte modifier) {
+        if (keyCode == KeyEvent.KEYCODE_PLUS) {
+            // The host protocol has a single US =/+ virtual key, so Android's semantic plus key needs Shift.
+            modifier |= KeyboardPacket.MODIFIER_SHIFT;
         }
         return modifier;
     }
@@ -3980,6 +4010,17 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
                 holder.getSurface().setFrameRate(desiredFrameRate, compatibility);
             }
         }
+
+        // Disable producer throttling on the underlying surface for reduced latency.
+        // Surface.setProducerThrottlingEnabled() is API 37; we compile against API 36.
+        if (Build.VERSION.SDK_INT >= 37) {
+            try {
+                Surface.class.getMethod("setProducerThrottlingEnabled", boolean.class)
+                        .invoke(holder.getSurface(), false);
+            } catch (ReflectiveOperationException e) {
+                LimeLog.warning("Unable to disable producer throttling: " + e);
+            }
+        }
     }
 
     @Override
@@ -4057,10 +4098,10 @@ public class Game extends AppCompatActivity implements SurfaceHolder.Callback,
             }
 
             if (buttonDown) {
-                conn.sendKeyboardInput(keyMap, KeyboardPacket.KEY_DOWN, getModifierState(), (byte)0);
+                conn.sendKeyboardInput(keyMap, KeyboardPacket.KEY_DOWN, getModifierState(keyCode), (byte)0);
             }
             else {
-                conn.sendKeyboardInput(keyMap, KeyboardPacket.KEY_UP, getModifierState(), (byte)0);
+                conn.sendKeyboardInput(keyMap, KeyboardPacket.KEY_UP, getModifierState(keyCode), (byte)0);
             }
         }
     }
