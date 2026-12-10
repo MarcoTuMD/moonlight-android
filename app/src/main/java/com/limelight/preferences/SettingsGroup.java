@@ -43,9 +43,7 @@ public final class SettingsGroup {
                     R.drawable.ic_settings_keyboard, "category_input_settings", "category_keyboard_settings"),
             new SettingsGroup(R.string.settings_group_interface, R.string.settings_group_interface_desc,
                     R.drawable.ic_settings_interface, "category_ui_settings", "category_perf_monitor_settings"),
-            ADVANCED,
-            new SettingsGroup(R.string.settings_group_about, R.string.settings_group_about_desc,
-                    R.drawable.ic_settings_about, "category_about")
+            ADVANCED
     ));
 
     /** Whether the top-level preference with this key belongs to this group. */
