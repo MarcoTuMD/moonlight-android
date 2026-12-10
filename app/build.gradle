@@ -103,6 +103,16 @@ android {
             // Catch native memory errors on every allocation while developing
             manifestPlaceholders = [gwpAsanMode: "always"]
 
+            // Debug builds otherwise compile the native code at -O0, which is too slow
+            // to receive and repair a high-bitrate stream on TV CPUs: packets are lost
+            // and the stream shows the "slow connection" warning. Keep them optimized
+            // so debug builds stream like release ones.
+            externalNativeBuild {
+                ndkBuild {
+                    arguments "APP_OPTIM=release"
+                }
+            }
+
             minifyEnabled true
             shrinkResources true
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
