@@ -49,7 +49,11 @@ LOCAL_C_INCLUDES := $(LOCAL_PATH)/moonlight-common-c/enet/include \
 
 LOCAL_CFLAGS := -DHAS_SOCKLEN_T=1 -DLC_ANDROID -DHAVE_CLOCK_GETTIME=1
 
-ifeq ($(NDK_DEBUG),1)
+# LC_DEBUG is for working on moonlight-common-c itself: among other checks it turns on
+# FEC validation, which drops a packet from every frame on purpose and repairs it. That
+# costs CPU on every frame and needs one more packet per frame, so a debug app on a TV
+# loses frames a release build would recover. Opt in with "LC_DEBUG=1" when needed.
+ifeq ($(LC_DEBUG),1)
 LOCAL_CFLAGS += -DLC_DEBUG
 endif
 

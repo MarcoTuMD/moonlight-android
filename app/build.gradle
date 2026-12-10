@@ -100,7 +100,21 @@ android {
             resValue "string", "app_label_root", "Diana (Root)"
             resValue "string", "app_label_game", "Diana (Game)"
 
+            // Catch native memory errors on every allocation while developing
+            manifestPlaceholders = [gwpAsanMode: "always"]
+
+            // Debug builds otherwise compile the native code at -O0, which is too slow
+            // to receive and repair a high-bitrate stream on TV CPUs: packets are lost
+            // and the stream shows the "slow connection" warning. Keep them optimized
+            // so debug builds stream like release ones.
+            externalNativeBuild {
+                ndkBuild {
+                    arguments "APP_OPTIM=release"
+                }
+            }
+
             minifyEnabled true
+            shrinkResources true
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
         }
         release {
@@ -139,7 +153,12 @@ android {
             resValue "string", "app_label_root", "Artemis (Root)"
             resValue "string", "app_label_game", "Artemis (Game)"
 
+            // Sampling every allocation costs CPU and RAM during the stream,
+            // so release builds keep the platform default
+            manifestPlaceholders = [gwpAsanMode: "default"]
+
             minifyEnabled true
+            shrinkResources true
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
         }
     }
@@ -177,11 +196,8 @@ dependencies {
     implementation 'androidx.preference:preference:1.2.1'
     implementation 'androidx.recyclerview:recyclerview:1.4.0'
     implementation 'com.google.android.material:material:1.13.0'
-    implementation 'com.github.ByteHamster:SearchPreference:v2.5.1'
-    implementation 'com.github.PhilJay:MPAndroidChart:v3.1.0'
     implementation 'com.google.ai.edge.litert:litert:1.4.0'
     implementation 'com.google.ai.edge.litert:litert-gpu:1.4.0'
-    implementation 'org.opencv:opencv:4.12.0'
 
     // Unit test dependencies
     testImplementation 'junit:junit:4.13.2'

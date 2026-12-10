@@ -13,14 +13,6 @@ import android.view.Surface;
 import com.limelight.LimeLog;
 import com.limelight.preferences.PreferenceConfiguration;
 
-import org.opencv.android.OpenCVLoader;
-import org.opencv.core.Core;
-import org.opencv.core.CvType;
-import org.opencv.core.Mat;
-import org.opencv.core.MatOfFloat;
-import org.opencv.core.MatOfInt;
-import org.opencv.core.Scalar;
-import org.opencv.imgproc.Imgproc;
 import org.tensorflow.lite.Interpreter;
 import org.tensorflow.lite.gpu.GpuDelegate;
 import org.tensorflow.lite.gpu.GpuDelegateFactory;
@@ -34,7 +26,6 @@ import java.nio.FloatBuffer;
 import java.nio.MappedByteBuffer;
 import java.nio.channels.FileChannel;
 import java.util.Arrays;
-import java.util.Collections;
 import java.util.concurrent.ArrayBlockingQueue;
 import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.ExecutorService;
@@ -131,14 +122,6 @@ public class Stereo3DRenderer implements GLSurfaceView.Renderer, SurfaceTexture.
 
     public interface OnSurfaceReadyListener {
         void onStereo3DSurfaceReady(Surface surface);
-    }
-
-    static {
-        if (!OpenCVLoader.initLocal()) {
-            LimeLog.severe("Internal OpenCV library not found. Using OpenCV Manager for initialization");
-        } else {
-            LimeLog.info("OpenCV library found inside package. Using it!");
-        }
     }
 
     public Stereo3DRenderer(GLSurfaceView view, OnSurfaceReadyListener listener, Context context, PreferenceConfiguration prefConfig) {
@@ -585,51 +568,6 @@ public class Stereo3DRenderer implements GLSurfaceView.Renderer, SurfaceTexture.
         }
     }
 
-    public static void convertRgbaToRgb(ByteBuffer rgbaBuffer, ByteBuffer rgbBuffer, int width, int height) {
-        Mat rgbaMat = null;
-        Mat rgbMat = null;
-        try {
-            rgbaMat = new Mat(height, width, CvType.CV_8UC4, rgbaBuffer);
-            rgbMat = new Mat(height, width, CvType.CV_8UC3, rgbBuffer);
-            Imgproc.cvtColor(rgbaMat, rgbMat, Imgproc.COLOR_RGBA2RGB);
-        } finally {
-            if (rgbaMat != null) {
-                rgbaMat.release();
-            }
-            if (rgbMat != null) {
-                rgbMat.release();
-            }
-        }
-    }
-
-    public static double calculateAverageDifferenceOCV(ByteBuffer buffer1, ByteBuffer buffer2, int width, int height) {
-        if (buffer1 == null || buffer2 == null) {
-            return 1;
-        }
-
-        Mat mat1 = null;
-        Mat mat2 = null;
-        Mat diffMat = null;
-        try {
-            mat1 = new Mat(height, width, CvType.CV_8UC1, buffer1);
-            mat2 = new Mat(height, width, CvType.CV_8UC1, buffer2);
-            diffMat = new Mat();
-            Core.absdiff(mat1, mat2, diffMat);
-            Scalar meanDifference = Core.mean(diffMat);
-            return meanDifference.val[0] / 255.0;
-        } finally {
-            if (mat1 != null) {
-                mat1.release();
-            }
-            if (mat2 != null) {
-                mat2.release();
-            }
-            if (diffMat != null) {
-                diffMat.release();
-            }
-        }
-    }
-
     private void initializePBOs() {
         PBO_SIZE = modelInputWidth * modelInputHeight * 4;
 
@@ -859,84 +797,6 @@ public class Stereo3DRenderer implements GLSurfaceView.Renderer, SurfaceTexture.
         return program;
     }
 
-    private double hasFrameChangedSignificantlyOCV(ByteBuffer newPixelBuffer, ByteBuffer oldPixelBuffer) {
-        if (newPixelBuffer == null || oldPixelBuffer == null || newPixelBuffer.capacity() != oldPixelBuffer.capacity()) {
-            return 1.0; // maximal unterschiedliche Frames
-        }
-
-        Mat mat1 = null, mat2 = null;
-        Mat gray1 = null, gray2 = null;
-        Mat edges1 = null, edges2 = null;
-        Mat histGray1 = null, histGray2 = null;
-        Mat histEdge1 = null, histEdge2 = null;
-
-        try {
-            mat1 = new Mat(modelInputHeight, modelInputWidth, CvType.CV_8UC4, newPixelBuffer);
-            mat2 = new Mat(modelInputHeight, modelInputWidth, CvType.CV_8UC4, oldPixelBuffer);
-
-            // Graustufen
-            gray1 = new Mat();
-            gray2 = new Mat();
-            Imgproc.cvtColor(mat1, gray1, Imgproc.COLOR_RGBA2GRAY);
-            Imgproc.cvtColor(mat2, gray2, Imgproc.COLOR_RGBA2GRAY);
-
-            // Kanten (Sobel)
-            edges1 = new Mat();
-            edges2 = new Mat();
-            Mat gradX1 = new Mat(), gradY1 = new Mat();
-            Mat gradX2 = new Mat(), gradY2 = new Mat();
-            Imgproc.Sobel(gray1, gradX1, CvType.CV_16S, 1, 0);
-            Imgproc.Sobel(gray1, gradY1, CvType.CV_16S, 0, 1);
-            Core.convertScaleAbs(gradX1, gradX1);
-            Core.convertScaleAbs(gradY1, gradY1);
-            Core.addWeighted(gradX1, 0.5, gradY1, 0.5, 0, edges1);
-
-            Imgproc.Sobel(gray2, gradX2, CvType.CV_16S, 1, 0);
-            Imgproc.Sobel(gray2, gradY2, CvType.CV_16S, 0, 1);
-            Core.convertScaleAbs(gradX2, gradX2);
-            Core.convertScaleAbs(gradY2, gradY2);
-            Core.addWeighted(gradX2, 0.5, gradY2, 0.5, 0, edges2);
-
-            gradX1.release();
-            gradY1.release();
-            gradX2.release();
-            gradY2.release();
-
-            // Histogramme Graustufen
-            histGray1 = new Mat();
-            histGray2 = new Mat();
-            Imgproc.calcHist(Collections.singletonList(gray1), new MatOfInt(0), new Mat(), histGray1, new MatOfInt(256), new MatOfFloat(0f, 256f));
-            Imgproc.calcHist(Collections.singletonList(gray2), new MatOfInt(0), new Mat(), histGray2, new MatOfInt(256), new MatOfFloat(0f, 256f));
-
-            // Histogramme Kanten
-            histEdge1 = new Mat();
-            histEdge2 = new Mat();
-            Imgproc.calcHist(Collections.singletonList(edges1), new MatOfInt(0), new Mat(), histEdge1, new MatOfInt(256), new MatOfFloat(0f, 256f));
-            Imgproc.calcHist(Collections.singletonList(edges2), new MatOfInt(0), new Mat(), histEdge2, new MatOfInt(256), new MatOfFloat(0f, 256f));
-
-            // Vergleich: Graustufen + Kanten
-            double grayDiff = 1.0 - Imgproc.compareHist(histGray1, histGray2, Imgproc.HISTCMP_CORREL);
-            double edgeDiff = 1.0 - Imgproc.compareHist(histEdge1, histEdge2, Imgproc.HISTCMP_CORREL);
-
-            // Kombiniere beide Differenzen (Gewichtung kann angepasst werden)
-            double combinedDiff = 0.5 * grayDiff + 0.5 * edgeDiff;
-            return combinedDiff;
-
-        } finally {
-            if (mat1 != null) mat1.release();
-            if (mat2 != null) mat2.release();
-            if (gray1 != null) gray1.release();
-            if (gray2 != null) gray2.release();
-            if (edges1 != null) edges1.release();
-            if (edges2 != null) edges2.release();
-            if (histGray1 != null) histGray1.release();
-            if (histGray2 != null) histGray2.release();
-            if (histEdge1 != null) histEdge1.release();
-            if (histEdge2 != null) histEdge2.release();
-        }
-    }
-
-
     private double hasSceneChangedFast(ByteBuffer currentFrame, ByteBuffer previousFrame) {
         if (currentFrame == null || previousFrame == null || currentFrame.capacity() != previousFrame.capacity()) {
             return 0.0;
@@ -999,7 +859,7 @@ public class Stereo3DRenderer implements GLSurfaceView.Renderer, SurfaceTexture.
                         tfliteInputBuffer.rewind();
                         pixelBuffer.rewind();
 
-                        convertRgbaToRgb(pixelBuffer, tfliteInputBuffer, modelInputWidth, modelInputHeight);
+                        StereoFrameOps.rgbaToRgb(pixelBuffer, tfliteInputBuffer, modelInputWidth * modelInputHeight);
 
                         aiTime = System.nanoTime();
                         ReflectivePaddingInt8Minimal.applyReflectedPadding(tfliteInputBuffer);
@@ -1050,8 +910,10 @@ public class Stereo3DRenderer implements GLSurfaceView.Renderer, SurfaceTexture.
 
         // --- Member Fields ---
         private final byte[] processedDataArray = new byte[modelInputWidth * modelInputHeight];
-        private Mat previousSmoothedMat;
-        private boolean isFirstFrame = true;
+        private final StereoFrameOps.SceneChangeDetector sceneChangeDetector =
+                new StereoFrameOps.SceneChangeDetector(modelInputWidth, modelInputHeight);
+        private final StereoFrameOps.DepthSmoother depthSmoother =
+                new StereoFrameOps.DepthSmoother(modelInputWidth * modelInputHeight);
 
         @Override
         public void run() {
@@ -1061,8 +923,6 @@ public class Stereo3DRenderer implements GLSurfaceView.Renderer, SurfaceTexture.
             while (!Thread.currentThread().isInterrupted()) {
                 long startTime = System.nanoTime();
                 long waitTime = System.nanoTime();
-                Mat rawMat = null;
-                Mat processedMat = null;
                 try {
                     result = filledOutputBuffers.take();
                     resultBuffer = freeSmoothedBuffers.take();
@@ -1078,37 +938,12 @@ public class Stereo3DRenderer implements GLSurfaceView.Renderer, SurfaceTexture.
                     ByteBuffer currentPixelBuffer = result.pixelBuffer;
 
                     currentPixelBuffer.rewind();
-                    double imageDifference = hasFrameChangedSignificantlyOCV(currentPixelBuffer, previousPixelBuffer) * IMAGE_DIFFERENCE_MULTIPLIER;
-
-                    rawMat = new Mat(modelInputHeight, modelInputWidth, CvType.CV_8UC1, rawDepthBuffer);
-                    processedMat = new Mat();
-                    Core.normalize(rawMat, processedMat, 0, 255, Core.NORM_MINMAX);
-
-                    if (isFirstFrame) {
-                        previousSmoothedMat = processedMat.clone();
-                        isFirstFrame = false;
-                    }
+                    double imageDifference = sceneChangeDetector.difference(currentPixelBuffer, previousPixelBuffer) * IMAGE_DIFFERENCE_MULTIPLIER;
 
                     double smoothing = (imageDifference * 10) / (threeDFps * 3);
                     smoothing = Math.min(smoothing, MAX_SMOOTHING_FACTOR);
                     smoothing = Math.max(smoothing, MIN_SMOOTHING_FACTOR);
-                    Mat diff = new Mat();
-                    Core.absdiff(processedMat, previousSmoothedMat, diff);
-                    Core.MinMaxLocResult mmr = Core.minMaxLoc(diff);
-                    double thresholdValue = Math.max(1, mmr.maxVal * ((1.0 - smoothing)) * 0.1);
-                    Mat validMask = new Mat();
-                    Imgproc.threshold(diff, validMask, thresholdValue, 255, Imgproc.THRESH_BINARY_INV);
-                    processedMat.copyTo(previousSmoothedMat, validMask);
-                    Mat blended = new Mat();
-                    Core.addWeighted(processedMat, smoothing, previousSmoothedMat, 1.0 - smoothing, 0.0, blended);
-                    Mat inverseMask = new Mat();
-                    Core.bitwise_not(validMask, inverseMask);
-                    blended.copyTo(previousSmoothedMat, inverseMask);
-                    diff.release();
-                    validMask.release();
-                    inverseMask.release();
-                    blended.release();
-                    previousSmoothedMat.get(0, 0, processedDataArray);
+                    depthSmoother.smooth(rawDepthBuffer, smoothing, processedDataArray);
                     rawDepthBuffer.rewind();
                     rawDepthBuffer.put(processedDataArray);
 
@@ -1125,12 +960,6 @@ public class Stereo3DRenderer implements GLSurfaceView.Renderer, SurfaceTexture.
                 } catch (Exception e) {
                     LimeLog.severe("AI exception " + e.getMessage());
                 } finally {
-                    if (rawMat != null) {
-                        rawMat.release();
-                    }
-                    if (processedMat != null) {
-                        processedMat.release();
-                    }
                     if (resultBuffer != null) {
                         freeSmoothedBuffers.offer(resultBuffer);
                     }
