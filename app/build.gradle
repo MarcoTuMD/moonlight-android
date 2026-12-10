@@ -24,6 +24,8 @@ android {
 
     buildFeatures {
         buildConfig = true
+        // The app name and the Obtainium link are set per build type and flavor with resValue
+        resValues = true
     }
 
     productFlavors {
@@ -117,7 +119,7 @@ android {
 
             minifyEnabled = true
             shrinkResources = true
-            proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
         }
         release {
             // To whomever is releasing/using an APK in release mode with
@@ -161,7 +163,7 @@ android {
 
             minifyEnabled = true
             shrinkResources = true
-            proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
         }
     }
 
