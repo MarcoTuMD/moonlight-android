@@ -98,6 +98,11 @@ Confira se o Apollo está rodando no PC.</string>
     <string name="unpair_fail">Falha ao desparear</string>
     <string name="unpair_error">Dispositivo não pareado</string>
     <string name="error_pc_offline">Esse computador está indisponível</string>
+    <string name="tailscale_off_title">Tailscale desconectado</string>
+    <string name="tailscale_off_msg">Esse computador é acessado pelo Tailscale, que está desligado neste aparelho. Ligue o Tailscale e tente de novo.</string>
+    <string name="tailscale_not_installed_msg">Esse computador é acessado pelo Tailscale, que não está rodando neste aparelho.</string>
+    <string name="tailscale_open">Abrir Tailscale</string>
+    <string name="tailscale_more_options">Mais opções</string>
     <string name="error_manager_not_running">O serviço ComputerManager não está em execução. Aguarde alguns segundos ou reinicie o aplicativo.</string>
     <string name="error_unknown_host">Falha ao encontrar o host</string>
     <string name="conn_terminated_msg">A conexão foi encerrada.</string>
