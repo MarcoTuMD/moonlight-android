@@ -21,6 +21,7 @@ import android.os.CombinedVibration;
 import android.os.Handler;
 import android.os.HandlerThread;
 import android.os.Looper;
+import android.os.SystemClock;
 import android.os.VibrationAttributes;
 import android.os.VibrationEffect;
 import android.os.Vibrator;
@@ -2992,9 +2993,46 @@ public class ControllerHandler implements InputManager.InputDeviceListener, UsbD
         context.leftTrigger = (byte)(leftTrigger * 0xFF);
         context.rightTrigger = (byte)(rightTrigger * 0xFF);
 
+        handleUsbStartButton(usbDeviceContexts.get(controllerId), buttonFlags);
+
         context.inputMap = buttonFlags;
 
         sendControllerInputPacket(context);
+    }
+
+    // Controllers read by our USB driver never reach handleButtonDown() and
+    // handleButtonUp(), so the long Start press that toggles mouse emulation (or
+    // opens the quick menu after a quick tap) is detected here from the button flags.
+    private void handleUsbStartButton(InputDeviceContext context, int buttonFlags) {
+        boolean startWasDown = (context.inputMap & ControllerPacket.PLAY_FLAG) != 0;
+        boolean startIsDown = (buttonFlags & ControllerPacket.PLAY_FLAG) != 0;
+        long now = SystemClock.uptimeMillis();
+
+        if (startIsDown && !startWasDown) {
+            context.startDownTime = now;
+            context.backMenuPending =
+                    context.startDownTime - context.startUpTime <= ControllerHandler.QUICK_MENU_FIRST_STAGE_MS;
+        }
+        else if (!startIsDown && startWasDown) {
+            context.startUpTime = now;
+            if (context.startUpTime - context.startDownTime > ControllerHandler.START_DOWN_TIME_MOUSE_MODE_MS) {
+                final boolean showMenu = prefConfig.enableBackMenu && context.backMenuPending;
+                if (showMenu || prefConfig.mouseEmulation) {
+                    context.backMenuPending = false;
+
+                    // USB reports arrive on the driver's input thread, but the toast
+                    // and the menu need the main thread
+                    mainThreadHandler.post(() -> {
+                        if (showMenu) {
+                            gestures.showGameMenu(context);
+                        }
+                        else {
+                            context.toggleMouseEmulation();
+                        }
+                    });
+                }
+            }
+        }
     }
 
     @Override
