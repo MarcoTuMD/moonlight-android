@@ -63,6 +63,12 @@
             android:summary="@string/summary_auto_bitrate_streams"
             android:title="@string/title_auto_bitrate_streams"
             app:iconSpaceReserved="false" />
+        <Preference
+            android:dependency="checkbox_auto_bitrate"
+            android:key="auto_bitrate_reset"
+            android:persistent="false"
+            android:title="@string/title_auto_bitrate_reset"
+            app:iconSpaceReserved="false" />
         <ListPreference
             android:defaultValue="auto"
             android:entries="@array/video_format_names"

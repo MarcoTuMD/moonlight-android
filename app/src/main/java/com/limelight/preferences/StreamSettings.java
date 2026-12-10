@@ -448,6 +448,7 @@ public class StreamSettings extends AppCompatActivity {
     }
 
     public static class SettingsFragment extends PreferenceFragmentCompat {
+        private static final String AUTO_BITRATE_RESET_KEY = "auto_bitrate_reset";
         private int nativeResolutionStartIndex = Integer.MAX_VALUE;
         private boolean nativeFramerateShown = false;
 
@@ -489,7 +490,41 @@ public class StreamSettings extends AppCompatActivity {
             if (changed instanceof SeekBarPreference) {
                 ((SeekBarPreference) changed).refreshValue();
             }
+            if (key.equals(PreferenceConfiguration.BITRATE_PREF_STRING)
+                    || key.equals(PreferenceConfiguration.AUTO_BITRATE_PREF_STRING)
+                    || key.startsWith("auto_bitrate_") || key.equals("list_auto_bitrate_streams")) {
+                refreshAutoBitrate();
+            }
         };
+
+        @Override
+        public void onResume() {
+            super.onResume();
+            // A stream may have changed the bitrate since the screen was built
+            refreshAutoBitrate();
+        }
+
+        /** Shows where the bitrate adaptation stands, and whether it can start over. */
+        private void refreshAutoBitrate() {
+            Context context = getContext();
+            Preference auto = findPreference(PreferenceConfiguration.AUTO_BITRATE_PREF_STRING);
+            Preference reset = findPreference(AUTO_BITRATE_RESET_KEY);
+            if (context == null || auto == null) {
+                return;
+            }
+            int fallbackKbps = PreferenceConfiguration.readPreferences(context).bitrate;
+            String about = getString(R.string.summary_auto_bitrate);
+            boolean enabled = getPrefs().getBoolean(PreferenceConfiguration.AUTO_BITRATE_PREF_STRING, false);
+            // The status first: a long summary is cut at the end
+            auto.setSummary(enabled ? AdaptiveBitrate.describe(context, fallbackKbps) + "\n\n" + about : about);
+            if (reset != null) {
+                AdaptiveBitrate.Status status = AdaptiveBitrate.status(context, fallbackKbps);
+                reset.setEnabled(enabled && status.canReset());
+                reset.setSummary(status.canReset()
+                        ? getString(R.string.summary_auto_bitrate_reset, AdaptiveBitrate.formatMbps(status.chosenKbps))
+                        : getString(R.string.summary_auto_bitrate_reset_nothing));
+            }
+        }
 
         @Override
         public void onViewCreated(@NonNull View view, Bundle savedInstanceState) {
@@ -1254,6 +1289,24 @@ public class StreamSettings extends AppCompatActivity {
                     return true;
                 });
             }
+
+            Preference autoBitrateReset = findPreference(AUTO_BITRATE_RESET_KEY);
+            if (autoBitrateReset != null) {
+                autoBitrateReset.setOnPreferenceClickListener(preference -> {
+                    Context context = requireContext();
+                    int kbps = AdaptiveBitrate.reset(context, PreferenceConfiguration.readPreferences(context).bitrate);
+                    // The adaptation may write to other preferences than this screen listens to
+                    Preference bitrate = findPreference(PreferenceConfiguration.BITRATE_PREF_STRING);
+                    if (bitrate instanceof SeekBarPreference) {
+                        ((SeekBarPreference) bitrate).refreshValue();
+                    }
+                    refreshAutoBitrate();
+                    Toast.makeText(context, getString(R.string.auto_bitrate_reset_done,
+                            AdaptiveBitrate.formatMbps(kbps)), Toast.LENGTH_SHORT).show();
+                    return true;
+                });
+            }
+            refreshAutoBitrate();
 
             EditTextPreference resolutionEditPref = findPreference(PreferenceConfiguration.CUSTOM_RESOLUTION_PREF_STRING);
             if (resolutionEditPref != null) {

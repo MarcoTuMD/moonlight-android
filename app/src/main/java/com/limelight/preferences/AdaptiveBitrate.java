@@ -2,10 +2,16 @@ package com.limelight.preferences;
 
 import android.content.Context;
 import android.content.SharedPreferences;
+import android.text.TextUtils;
 
 import androidx.preference.PreferenceManager;
 
+import com.limelight.R;
 import com.limelight.profiles.ProfilesManager;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
 
 /**
  * Adapts the bitrate setting between streams from how many frames the network lost. A number of
@@ -134,6 +140,11 @@ public final class AdaptiveBitrate {
     /** Whether a measurement is long enough, and brought enough frames, to say anything. */
     public static boolean counts(long durationMs, int totalFrames) {
         return durationMs >= MIN_DURATION_MS && totalFrames >= MIN_FRAMES;
+    }
+
+    /** Whether a stream that lost lostFrames of totalFrames counts as lossy. */
+    public static boolean isLossy(int totalFrames, int lostFrames) {
+        return totalFrames > 0 && (double) lostFrames / totalFrames > LOSSY;
     }
 
     /** The shortest stream that can count, warmup included. */
@@ -336,5 +347,101 @@ public final class AdaptiveBitrate {
                 saved.state.lossCeilingKbps, ceiling, saved.state.cleanBelowCeiling, saved.state.failedTries);
         save(context, saved.chosenKbps, state, true);
         return state.kbps;
+    }
+
+    /** Where the adaptation stands, for the settings and the messages after a stream. */
+    public static final class Status {
+        public final int chosenKbps;
+        public final int kbps;
+        public final int cleanStreak;
+        public final int lossyStreak;
+        public final int streamsToChange;
+        public final int lossCeilingKbps;
+        public final int crashCeilingKbps;
+        /** Whether this bitrate is a new try of the loss ceiling. */
+        public final boolean tryingCeiling;
+        /**
+         * Clean streams still needed before the loss ceiling is tried again, when the bitrate
+         * waits right below it; otherwise 0.
+         */
+        public final int streamsToRetry;
+        /** The bitrate the next lowering goes to. */
+        public final int lowerKbps;
+
+        Status(int chosenKbps, State state, int streamsToChange) {
+            this.chosenKbps = chosenKbps;
+            this.kbps = state.kbps;
+            this.cleanStreak = state.cleanStreak;
+            this.lossyStreak = state.lossyStreak;
+            this.streamsToChange = streamsToChange;
+            this.lossCeilingKbps = state.lossCeilingKbps;
+            this.crashCeilingKbps = state.crashCeilingKbps;
+            this.tryingCeiling = state.tryingCeiling();
+            this.lowerKbps = lower(state.kbps, chosenKbps, STEP_DOWN);
+
+            int higher = Math.min(maxKbps(chosenKbps), raise(state.kbps));
+            boolean waitsBelowCeiling = state.lossCeilingKbps > 0 && !tryingCeiling
+                    && state.kbps < maxKbps(chosenKbps) && higher >= state.lossCeilingKbps
+                    && (state.crashCeilingKbps == 0 || higher < state.crashCeilingKbps);
+            this.streamsToRetry = waitsBelowCeiling
+                    ? Math.max(1, Math.max(retryWait(streamsToChange, state.failedTries) - state.cleanBelowCeiling,
+                            streamsToChange - state.cleanStreak))
+                    : 0;
+        }
+
+        /** Whether starting over would change anything. */
+        public boolean canReset() {
+            return kbps != chosenKbps || lossCeilingKbps > 0 || crashCeilingKbps > 0
+                    || cleanStreak > 0 || lossyStreak > 0;
+        }
+    }
+
+    /** The adaptation as the next stream will find it; fallbackKbps is used when no bitrate is saved. */
+    public static Status status(Context context, int fallbackKbps) {
+        Saved saved = new Saved(context, fallbackKbps);
+        return new Status(saved.chosenKbps, saved.state,
+                streamsToChange(ProfilesManager.getInstance().getOverlayingSharedPreferences(context)));
+    }
+
+    /** Goes back to the chosen bitrate and forgets the ceilings and streaks. Returns that bitrate. */
+    public static int reset(Context context, int fallbackKbps) {
+        Saved saved = new Saved(context, fallbackKbps);
+        save(context, saved.chosenKbps, new State(saved.chosenKbps, 0, 0), true);
+        return saved.chosenKbps;
+    }
+
+    /** A bitrate in Mbps, without a decimal when it is a whole number. */
+    public static String formatMbps(int kbps) {
+        return kbps % 1000 == 0
+                ? String.valueOf(kbps / 1000)
+                : String.format(Locale.getDefault(), "%.1f", kbps / 1000.0);
+    }
+
+    /** One line per fact about where the adaptation stands, for the settings. */
+    public static String describe(Context context, int fallbackKbps) {
+        Status s = status(context, fallbackKbps);
+        List<String> lines = new ArrayList<>();
+        lines.add(s.kbps == s.chosenKbps
+                ? context.getString(R.string.auto_bitrate_status_at_chosen, formatMbps(s.kbps))
+                : context.getString(R.string.auto_bitrate_status_adapted, formatMbps(s.kbps), formatMbps(s.chosenKbps)));
+        if (s.tryingCeiling) {
+            lines.add(context.getString(R.string.auto_bitrate_status_trying, formatMbps(s.kbps)));
+        }
+        else if (s.lossCeilingKbps > 0) {
+            lines.add(s.streamsToRetry > 0
+                    ? context.getString(R.string.auto_bitrate_status_loss_ceiling_retry,
+                            formatMbps(s.lossCeilingKbps), s.streamsToRetry)
+                    : context.getString(R.string.auto_bitrate_status_loss_ceiling, formatMbps(s.lossCeilingKbps)));
+        }
+        if (s.crashCeilingKbps > 0) {
+            lines.add(context.getString(R.string.auto_bitrate_status_crash_ceiling, formatMbps(s.crashCeilingKbps)));
+        }
+        if (s.lossyStreak > 0) {
+            lines.add(context.getString(R.string.auto_bitrate_status_lossy_streak, s.lossyStreak, s.streamsToChange));
+        }
+        else if (s.cleanStreak > 0 && s.cleanStreak < s.streamsToChange) {
+            lines.add(context.getString(R.string.auto_bitrate_status_clean_streak, s.cleanStreak, s.streamsToChange));
+        }
+        return TextUtils.join("\n", lines);
     }
 }
