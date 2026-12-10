@@ -29,7 +29,8 @@ public final class SettingsGroup {
     /** The group that also shows any top-level preference no other group claims. */
     public static final SettingsGroup ADVANCED = new SettingsGroup(
             R.string.settings_group_advanced, R.string.settings_group_advanced_desc, R.drawable.ic_settings_advanced,
-            "category_advanced_settings", "category_settings_misc");
+            "category_advanced_settings", "category_experimental_settings", "category_custom_values",
+            "category_general_settings", "category_diagnostics");
 
     public static final List<SettingsGroup> ALL = Collections.unmodifiableList(Arrays.asList(
             new SettingsGroup(R.string.settings_group_video, R.string.settings_group_video_desc,
@@ -39,14 +40,12 @@ public final class SettingsGroup {
             new SettingsGroup(R.string.settings_group_gamepad, R.string.settings_group_gamepad_desc,
                     R.drawable.ic_settings_gamepad, "category_gamepad_settings"),
             new SettingsGroup(R.string.settings_group_input, R.string.settings_group_input_desc,
-                    R.drawable.ic_settings_mouse, "category_input_settings", "category_virtual_trackpad_settings"),
-            new SettingsGroup(R.string.settings_group_onscreen, R.string.settings_group_onscreen_desc,
-                    R.drawable.ic_settings_keyboard, "category_onscreen_controls", "category_special_key_layout"),
+                    R.drawable.ic_settings_keyboard, "category_input_settings", "category_keyboard_settings"),
             new SettingsGroup(R.string.settings_group_interface, R.string.settings_group_interface_desc,
-                    R.drawable.ic_settings_interface, "category_ui_settings", "category_general_settings"),
-            new SettingsGroup(R.string.settings_group_host, R.string.settings_group_host_desc,
-                    R.drawable.ic_settings_host, "category_host_settings", "category_perf_monitor_settings"),
-            ADVANCED
+                    R.drawable.ic_settings_interface, "category_ui_settings", "category_perf_monitor_settings"),
+            ADVANCED,
+            new SettingsGroup(R.string.settings_group_about, R.string.settings_group_about_desc,
+                    R.drawable.ic_settings_about, "category_about")
     ));
 
     /** Whether the top-level preference with this key belongs to this group. */
