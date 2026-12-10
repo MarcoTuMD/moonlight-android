@@ -276,15 +276,20 @@ public class StreamSettings extends AppCompatActivity {
         }
     }
 
-    void reloadSettings() {
+    /** The fragment holding the settings; the profile editor supplies one backed by the profile. */
+    protected SettingsFragment createSettingsFragment() {
+        return new SettingsFragment(PreferenceConfiguration.readPreferences(
+                this,
+                PreferenceManager.getDefaultSharedPreferences(this)
+        ));
+    }
+
+    protected void reloadSettings() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
             Display.Mode mode = getActiveDisplay(StreamSettings.this, previousPrefs).getMode();
             previousDisplayPixelCount = mode.getPhysicalWidth() * mode.getPhysicalHeight();
         }
-        prefsFragment = new SettingsFragment(PreferenceConfiguration.readPreferences(
-                this,
-                PreferenceManager.getDefaultSharedPreferences(this)
-        ));
+        prefsFragment = createSettingsFragment();
         getSupportFragmentManager().beginTransaction().replace(
                 R.id.stream_settings, prefsFragment
         ).commitAllowingStateLoss();

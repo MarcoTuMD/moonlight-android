@@ -2,17 +2,10 @@ package com.limelight;
 
 import android.content.SharedPreferences;
 import android.os.Bundle;
-import android.view.LayoutInflater;
-import android.view.Menu;
-import android.view.MenuItem;
-import android.view.View;
-import android.view.ViewGroup;
+import android.widget.TextView;
 import android.widget.Toast;
 
-import androidx.annotation.NonNull;
 import androidx.appcompat.app.AlertDialog;
-import androidx.appcompat.app.AppCompatActivity;
-import androidx.appcompat.widget.Toolbar;
 import androidx.preference.Preference;
 import androidx.preference.PreferenceGroup;
 import androidx.preference.PreferenceManager;
@@ -21,35 +14,26 @@ import com.limelight.preferences.PreferenceConfiguration;
 import com.limelight.preferences.StreamSettings;
 import com.limelight.profiles.ProfilesManager;
 import com.limelight.profiles.SettingsProfile;
-import com.limelight.utils.UiHelper;
 
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
-public class EditProfileActivity extends AppCompatActivity {
-    private String profileUuid;
+/**
+ * Edits a settings profile with the same screen as the settings: categories on the left,
+ * their settings on the right, and Save and Rename above the categories.
+ */
+public class EditProfileActivity extends StreamSettings {
     private SettingsProfile currentProfile;
     private InMemorySharedPreferences inMemoryPrefs;
-    private ProfilePreferenceFragment prefsFragment;
     private String pendingProfileName; // Holds new name for unsaved profiles
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
-        super.onCreate(savedInstanceState);
-        setContentView(R.layout.activity_edit_profile);
-
-        UiHelper.setLocale(this);
-
-        // Setup toolbar
-        Toolbar toolbar = findViewById(R.id.toolbar);
-        setSupportActionBar(toolbar);
-        getSupportActionBar().setDisplayHomeAsUpEnabled(true);
-
-        // Get profile UUID from intent
-        profileUuid = getIntent().getStringExtra("profileUuid");
-
+        // The profile has to be loaded before the settings screen creates its fragment
+        String profileUuid = getIntent().getStringExtra("profileUuid");
+        boolean profileMissing = false;
         if (profileUuid != null) {
             // Editing existing profile
             List<SettingsProfile> profiles = ProfilesManager.getInstance().getProfiles();
@@ -59,61 +43,47 @@ public class EditProfileActivity extends AppCompatActivity {
                     break;
                 }
             }
-
             if (currentProfile != null) {
-                setTitle(getString(R.string.profile_manager_edit_profile) + currentProfile.getName());
                 inMemoryPrefs = new InMemorySharedPreferences(currentProfile.getOptions());
             } else {
-                Toast.makeText(this, R.string.profile_manager_profile_not_found, Toast.LENGTH_SHORT).show();
-                finish();
-                return;
+                profileMissing = true;
+                inMemoryPrefs = new InMemorySharedPreferences(null);
             }
         } else {
-            // Creating new profile
-            setTitle(getString(R.string.profile_manager_new_profile));
+            // Creating new profile, starting from the current settings
             inMemoryPrefs = new InMemorySharedPreferences(PreferenceManager.getDefaultSharedPreferences(this).getAll());
         }
 
-        prefsFragment = new ProfilePreferenceFragment(this, inMemoryPrefs);
+        super.onCreate(savedInstanceState);
 
-        // Load preference fragment
-        getSupportFragmentManager()
-            .beginTransaction()
-            .replace(R.id.preferences_container, prefsFragment)
-            .commit();
-
-        UiHelper.notifyNewRootView(this);
-    }
-
-    @Override
-    public boolean onCreateOptionsMenu(Menu menu) {
-        getMenuInflater().inflate(R.menu.edit_profile_menu, menu);
-        return true;
-    }
-
-    @Override
-    public boolean onOptionsItemSelected(MenuItem item) {
-        int id = item.getItemId();
-
-        if (id == android.R.id.home) {
+        if (profileMissing) {
+            Toast.makeText(this, R.string.profile_manager_profile_not_found, Toast.LENGTH_SHORT).show();
             finish();
-            return true;
-        } else if (id == R.id.action_save) {
-            saveProfile();
-            return true;
-        } else if (id == R.id.action_rename) {
-            showRenameDialog();
-            return true;
+            return;
         }
 
-        return super.onOptionsItemSelected(item);
+        updateTitle();
+        findViewById(R.id.settings_actions).setVisibility(android.view.View.VISIBLE);
+        findViewById(R.id.settings_action_save).setOnClickListener(v -> saveProfile());
+        findViewById(R.id.settings_action_rename).setOnClickListener(v -> showRenameDialog());
     }
 
-    void reloadSettings() {
-        prefsFragment = new ProfilePreferenceFragment(this, prefsFragment.getPrefs());
-        getSupportFragmentManager().beginTransaction().replace(
-                R.id.preferences_container, prefsFragment
-        ).commitAllowingStateLoss();
+    private void updateTitle() {
+        String title;
+        if (currentProfile != null) {
+            title = getString(R.string.profile_manager_edit_profile_with, currentProfile.getName());
+        } else if (pendingProfileName != null) {
+            title = getString(R.string.profile_manager_new_profile_with, pendingProfileName);
+        } else {
+            title = getString(R.string.profile_manager_new_profile);
+        }
+        setTitle(title);
+        ((TextView) findViewById(R.id.settings_header)).setText(title);
+    }
+
+    @Override
+    protected SettingsFragment createSettingsFragment() {
+        return new ProfilePreferenceFragment(this, inMemoryPrefs);
     }
 
     private void saveProfile() {
@@ -178,10 +148,10 @@ public class EditProfileActivity extends AppCompatActivity {
                         currentProfile.setName(newName);
                         currentProfile.setModifiedUtc(System.currentTimeMillis());
                         ProfilesManager.getInstance().update(currentProfile);
-                        setTitle(getString(R.string.profile_manager_edit_profile_with, newName));
+                        updateTitle();
                     } else {
                         pendingProfileName = newName;
-                        setTitle(getString(R.string.profile_manager_new_profile_with, newName));
+                        updateTitle();
                     }
                 })
                 .setNegativeButton(getString(R.string.cancel), null)
@@ -256,11 +226,6 @@ public class EditProfileActivity extends AppCompatActivity {
             super(PreferenceConfiguration.readPreferences(context, prefs));
         }
 
-        @NonNull
-        @Override
-        public View onCreateView(@NonNull LayoutInflater inflater, ViewGroup container, Bundle savedInstanceState) {
-            return super.onCreateView(inflater, container, savedInstanceState, true);
-        }
 
         @Override
         public void onCreatePreferences(Bundle savedInstanceState, String rootKey) {
@@ -306,10 +271,6 @@ public class EditProfileActivity extends AppCompatActivity {
             highlightPreferences(prefScreen, patch.keySet());
         }
 
-        @Override
-        protected void reloadSettings() {
-            ((EditProfileActivity)requireActivity()).reloadSettings();
-        }
 
         private void highlightPreferences(Preference pref, java.util.Set<String> changedKeys) {
             if (pref == null) return;
