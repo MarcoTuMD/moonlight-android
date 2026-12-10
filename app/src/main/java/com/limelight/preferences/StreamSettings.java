@@ -137,6 +137,16 @@ public class StreamSettings extends AppCompatActivity {
             selectGroup(availableGroups.get(0));
         }
 
+        // D-pad left from a setting returns to the category it belongs to
+        View settingsPane = findViewById(R.id.stream_settings);
+        if (settingsPane instanceof VerticalFocusTrapLayout) {
+            ((VerticalFocusTrapLayout) settingsPane).setLeftExitTarget(() -> {
+                int position = availableGroups.indexOf(selectedGroup);
+                RecyclerView.LayoutManager layoutManager = categoryList.getLayoutManager();
+                return position >= 0 && layoutManager != null ? layoutManager.findViewByPosition(position) : null;
+            });
+        }
+
         if (twoPane) {
             // Start D-pad navigation on the selected category
             final int focusIndex = Math.max(0, availableGroups.indexOf(selectedGroup));

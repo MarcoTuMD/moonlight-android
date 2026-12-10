@@ -13,6 +13,13 @@ import android.widget.FrameLayout;
  */
 public class VerticalFocusTrapLayout extends FrameLayout {
 
+    /** Supplies the view that should get focus when D-pad left leaves this pane. */
+    public interface ExitTarget {
+        View getView();
+    }
+
+    private ExitTarget leftExitTarget;
+
     public VerticalFocusTrapLayout(Context context) {
         super(context);
     }
@@ -25,12 +32,28 @@ public class VerticalFocusTrapLayout extends FrameLayout {
         super(context, attrs, defStyleAttr);
     }
 
+    /**
+     * Sends D-pad left out of this pane to a chosen view instead of the nearest one,
+     * e.g. back to the selected category rather than whichever is level with the row.
+     */
+    public void setLeftExitTarget(ExitTarget target) {
+        leftExitTarget = target;
+    }
+
     @Override
     public View focusSearch(View focused, int direction) {
         View next = super.focusSearch(focused, direction);
-        if ((direction == FOCUS_UP || direction == FOCUS_DOWN)
-                && focused != null && isDescendant(focused) && !isDescendant(next)) {
+        if (focused == null || !isDescendant(focused) || isDescendant(next)) {
+            return next;
+        }
+        if (direction == FOCUS_UP || direction == FOCUS_DOWN) {
             return focused;
+        }
+        if (direction == FOCUS_LEFT && next != null && leftExitTarget != null) {
+            View target = leftExitTarget.getView();
+            if (target != null && target.isFocusable()) {
+                return target;
+            }
         }
         return next;
     }
